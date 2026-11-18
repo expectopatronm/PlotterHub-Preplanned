@@ -17,6 +17,7 @@ const calibrateBtn = $("calibrate-btn");
 const cancelBtn = $("cancel-btn");
 const jobCardTemplate = $("job-card-template");
 const queueProgress = $("queue-progress");
+const queueCount = $("queue-count");
 const plannerToken = $("planner-token");
 const plannerHint = $("planner-hint");
 const LOCAL_PLANNER_URL = "http://127.0.0.1:38473";
@@ -409,6 +410,7 @@ function renderQueue() {
   }
   queueEmpty.hidden = serverState.queue.length > 0;
   queueControls.hidden = serverState.queue.length === 0;
+  queueCount.textContent = String(serverState.queue.length);
 }
 
 function createCardForJob(job) {

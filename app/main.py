@@ -97,7 +97,7 @@ def index():
     # Stamp the running version onto the asset URLs so a browser always fetches
     # fresh app.js / style.css after a self-update instead of serving a stale
     # cached copy. Read per request so static edits show up without a restart.
-    html = (STATIC_DIR / "index.html").read_text()
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     return HTMLResponse(html.replace("__ASSET_VERSION__", config.APP_VERSION))
 
 

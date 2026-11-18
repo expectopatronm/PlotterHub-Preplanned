@@ -2,13 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
   <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__" />
 </head>
 <body>
-  <header>
-    <h1><img class="app-logo" src="/static/plotter_hub_logo.svg" alt="Plotter Hub" /> <span class="version" id="app-version"></span></h1>
+  <header class="site-header">
+    <div class="brand-lockup">
+      <h1>PLOTTER HUB</h1>
+      <span class="version" id="app-version"></span>
+    </div>
     <div class="header-right">
+      <span class="connection-mark" aria-hidden="true"></span>
+      <span class="machine-label">CONNECTED / RASPBERRY PI</span>
       <div id="status" class="status idle" data-i18n="status.idle">Idle</div>
       <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings" data-i18n-title="a11y.settings" data-i18n-aria-label="a11y.settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -272,10 +278,36 @@
     </div>
   </div>
 
+  <div class="app-shell ribbon-layout">
+    <div class="brand-ribbon" aria-hidden="true">
+      <svg viewBox="0 0 150 900" preserveAspectRatio="none">
+        <path id="ribbon-path" d="M34 -35 C142 105 12 248 116 392 C12 536 142 680 34 935" />
+        <text><textPath href="#ribbon-path" startOffset="2%">PLOTTER HUB · PLOTTER HUB · PLOTTER HUB</textPath></text>
+      </svg>
+    </div>
+
   <main>
-    <section id="upload-section">
+    <div class="dashboard-grid">
+    <section id="queue-section" class="plot-deck">
+      <div class="plot-deck-heading">
+        <span class="panel-kicker">Plot preview</span>
+        <span class="queue-note">Inspect and configure the selected job</span>
+      </div>
+      <div id="queue-list"></div>
+      <div id="queue-empty" class="muted empty-hint" data-i18n="queue.empty">Drop an SVG to get started.</div>
+    </section>
+
+    <aside class="command-column">
+    <section id="upload-section" class="control-panel upload-panel">
+      <div class="panel-heading">
+        <span class="panel-kicker">New drawing</span>
+        <strong>DROP SVG</strong>
+      </div>
       <label class="drop-zone" id="drop-zone" for="file-input">
-        <span data-i18n="upload.drop_hint">Drop SVGs here (or click) to add to the queue</span>
+        <svg class="drop-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M24 31V7M15 16l9-9 9 9M8 29v11h32V29" />
+        </svg>
+        <span>Drop SVG</span>
       </label>
       <input type="file" id="file-input" accept=".svg,image/svg+xml" multiple class="visually-hidden" />
       <div class="planning-controls" aria-label="Planning location">
@@ -287,7 +319,16 @@
       <div id="upload-error" class="error" hidden></div>
     </section>
 
-    <section id="queue-controls" hidden>
+    <div class="command-queue-heading">
+      <span>QUEUE</span>
+      <strong id="queue-count">0</strong>
+    </div>
+
+    <section id="queue-controls" class="control-panel machine-panel" hidden>
+      <div class="panel-heading">
+        <span class="panel-kicker">Machine control</span>
+        <strong>ACTIVE JOB</strong>
+      </div>
       <div class="actions">
         <button id="plot-btn" class="primary" data-i18n="controls.plot">Plot</button>
         <button id="pause-btn" class="secondary" hidden data-i18n="controls.pause">Pause</button>
@@ -303,12 +344,10 @@
       </div>
       <div id="top-message" class="muted"></div>
     </section>
-
-    <section id="queue-section">
-      <div id="queue-list"></div>
-      <div id="queue-empty" class="muted empty-hint" data-i18n="queue.empty">Drop an SVG above to get started.</div>
-    </section>
+    </aside>
+    </div>
   </main>
+  </div>
 
   <!-- Card template for one queue job -->
   <template id="job-card-template">
