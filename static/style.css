@@ -1940,3 +1940,6 @@ body > .site-header { padding-left: clamp(1rem, 2vw, 2rem); }
   input[type="checkbox"], input[type="radio"] { appearance: auto; -webkit-appearance: auto; }
   input[type="checkbox"]::before, input[type="radio"]::before { display: none; }
 }
+
+/* One typeface throughout the interface; uploaded SVG artwork keeps its own fonts. */
+body, body :not(svg):not(svg *) { font-family: Arial, Helvetica, sans-serif !important; }
