@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk11" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk12" />
 </head>
 <body>
   <header class="site-header">
@@ -411,19 +411,19 @@
       <aside class="desk-sidebar">
         <h2>PLOT<br>QUEUE</h2>
         <nav aria-label="Control desk">
-          <button type="button" data-desk-nav="home"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="13" y="2" width="7" height="7" rx="1"/><rect x="2" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg> PLOTTER ONLINE</button>
-          <button type="button" class="selected" data-desk-nav="queue"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h18M2 11h18M2 17h18"/><circle cx="7" cy="5" r="1.7"/><circle cx="15" cy="11" r="1.7"/><circle cx="8" cy="17" r="1.7"/></svg> QUEUE <span>→</span></button>
+          <button type="button" data-desk-nav="home"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="13" y="2" width="7" height="7" rx="1"/><rect x="2" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg><span>Plotter online</span></button>
+          <button type="button" class="selected" data-desk-nav="queue"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h18M2 11h18M2 17h18"/><circle cx="7" cy="5" r="1.7"/><circle cx="15" cy="11" r="1.7"/><circle cx="8" cy="17" r="1.7"/></svg><span>Queue</span><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
           <button type="button" data-desk-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg> SETTINGS</button>
+        </svg><span>Settings</span></button>
         </nav>
       </aside>
       <div class="job-workspace">
       <div class="job-settings-heading">
         <h2>QUEUE — JOB SETUP</h2>
         <select id="job-picker" aria-label="Select queue job" hidden></select>
-        <button type="button" class="neutral" data-desk-nav="home">← &nbsp; BACK TO QUEUE</button>
+        <button type="button" class="neutral" data-desk-nav="home"><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><span>Back to queue</span></button>
       </div>
       <div id="queue-list"></div>
       <div id="queue-empty" class="empty-hint"><span data-i18n="queue.empty">Drop an SVG to get started.</span> <button type="button" class="add-queue-file">Add to queue</button></div>
@@ -447,12 +447,7 @@
               <span class="preview-paper-name"></span>
             </div>
             <div class="preview-tools"><button type="button" data-zoom="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5M7 10h6"/></svg></button><button type="button" data-zoom="in" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg></button><button type="button" data-zoom="fit" aria-label="Fit preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button type="button" data-zoom="reset" aria-label="Reset preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a8 8 0 1 0 2 7M18 3v5h-5"/></svg></button></div>
-            <details class="plot-statistics"><summary>Plot details</summary><div class="plot-info" hidden>
-              <div><span data-i18n="plotinfo.est_time">Estimated time</span><strong class="est-time">—</strong></div>
-              <div><span data-i18n="plotinfo.pendown_dist">Pen-down distance</span><strong class="pendown-dist">—</strong></div>
-              <div><span data-i18n="plotinfo.total_dist">Total distance</span><strong class="total-dist">—</strong></div>
-              <div><span data-i18n="plotinfo.pen_lifts">Pen lifts</span><strong class="pen-lifts">—</strong></div>
-            </div></details>
+
 
           </div>
           <div class="col-form">
@@ -541,8 +536,8 @@
                   <div class="field">
                     <span class="field-label" data-i18n="card.orientation">Orientation</span>
                     <div class="segmented orientation">
-                      <button type="button" data-val="portrait" class="active" data-i18n="paper.portrait">Portrait</button>
-                      <button type="button" data-val="landscape" data-i18n="paper.landscape">Landscape</button>
+                      <button type="button" data-val="portrait" class="active" data-i18n-aria-label="paper.portrait" aria-label="Portrait"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="2" width="12" height="20" rx="1"/></svg></button>
+                      <button type="button" data-val="landscape" data-i18n-aria-label="paper.landscape" aria-label="Landscape"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="1"/></svg></button>
                     </div>
                   </div>
                 </div>
@@ -673,12 +668,18 @@
                 </label>
               </div>
             </section>
-            <div class="job-footer actions"><button type="button" class="close-job">Close</button><button type="button" class="add-queue-file primary">Add to queue</button></div>
+            <div class="job-footer actions"><button type="button" class="close-job">Close</button><button type="button" class="add-queue-file primary"><span>Add to queue</span><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></div>
           </div>
         </div>
       </div>
       <details class="job-management">
         <summary>Manage job</summary>
+            <details class="plot-statistics"><summary>Plot details</summary><div class="plot-info" hidden>
+              <div><span data-i18n="plotinfo.est_time">Estimated time</span><strong class="est-time">—</strong></div>
+              <div><span data-i18n="plotinfo.pendown_dist">Pen-down distance</span><strong class="pendown-dist">—</strong></div>
+              <div><span data-i18n="plotinfo.total_dist">Total distance</span><strong class="total-dist">—</strong></div>
+              <div><span data-i18n="plotinfo.pen_lifts">Pen lifts</span><strong class="pen-lifts">—</strong></div>
+            </div></details>
         <header class="job-card-head">
         <div class="job-summary">
           <span class="job-filename"></span>
@@ -703,7 +704,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk11";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk12";
       document.body.appendChild(s);
     });
   </script>

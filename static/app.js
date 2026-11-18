@@ -393,6 +393,15 @@ function computePaperDims(preset, orientation, customW, customH) {
 
 // ───── Queue rendering ───────────────────────────────────────────────────
 
+const previewSizes = new ResizeObserver((entries) => {
+  for (const {target, contentRect} of entries) {
+    if (!contentRect.width || !contentRect.height) continue;
+    const card = target.closest(".job-card");
+    const job = serverState.queue.find((item) => item.job_id === card.dataset.id);
+    if (job) updatePreviewTransform(card, job);
+  }
+});
+
 let selectedJobId = null;
 const jobPicker = $("job-picker");
 function selectQueueJob(id) {
@@ -417,6 +426,7 @@ function renderQueue() {
   // Remove cards for jobs that no longer exist
   for (const id of Array.from(cardEls.keys())) {
     if (!ids.has(id)) {
+      previewSizes.unobserve(cardEls.get(id).querySelector(".svg-preview"));
       cardEls.get(id).remove();
       cardEls.delete(id);
       cardCtx.delete(id);
@@ -530,13 +540,13 @@ function createCardForJob(job) {
   const card = frag.querySelector(".job-card");
   card.dataset.id = job.job_id;
   const preview = card.querySelector(".svg-preview");
+  previewSizes.observe(preview);
   card.querySelector(".preview-tools").addEventListener("click", (event) => {
     const action = event.target.closest("[data-zoom]")?.dataset.zoom;
     if (!action) return;
     const current = Number(preview.style.getPropertyValue("--zoom")) || 1;
-    const bounds = preview.querySelector(".paper-content")?.getBoundingClientRect();
-    const fit = bounds?.width && bounds.height ? current * Math.min(preview.clientWidth / bounds.width, preview.clientHeight / bounds.height) : 1;
-    const zoom = { in: current * 1.25, out: current / 1.25, fit, reset: 1 }[action];
+    if (action === "fit" || action === "reset") preview.classList.toggle("paper-view", action === "reset");
+    const zoom = { in: current * 1.25, out: current / 1.25, fit: 1, reset: 1 }[action];
     preview.style.setProperty("--zoom", Math.max(0.25, Math.min(4, zoom)));
   });
   // Cards are cloned from a <template> after I18N.init()'s one-time pass, so
@@ -823,7 +833,11 @@ function syncJobCardCaret(card) {
 }
 
 function setSegmentedValue(seg, val) {
-  seg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.val === val));
+  seg.querySelectorAll("button").forEach((button) => {
+    const active = button.dataset.val === val;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 
 function getSegmentedValue(seg) {
@@ -983,8 +997,8 @@ function renderPreview(card, job) {
   card.querySelector(".svg-dims").textContent = `${formatDim(displayWidth)} × ${formatDim(displayHeight)}`;
   // Optional paper stock (API-set), right-aligned opposite the size.
   card.querySelector(".preview-paper-name").textContent = job.paper_name || "";
-  updatePreviewTransform(card, job);
   syncPreviewLayers(card, job);
+  updatePreviewTransform(card, job);
 }
 
 function dispatchValueChange(el) {
@@ -1203,6 +1217,7 @@ function updatePreviewTransform(card, job) {
     content.style.transformOrigin = "center center";
     content.style.transform = "rotate(90deg)";
     margins.hidden = true;
+    fitPreviewArtwork(previewEl, availW, availH);
     return;
   }
 
@@ -1221,6 +1236,33 @@ function updatePreviewTransform(card, job) {
   margins.style.left = `${(ml / w) * 100}%`;
   margins.style.right = `${(mr / w) * 100}%`;
   margins.style.bottom = `${(mb / h) * 100}%`;
+  fitPreviewArtwork(previewEl, availW, availH);
+}
+
+// Use screen coordinates to include the SVG viewBox, rotation and offsets.
+function fitPreviewArtwork(preview, width, height) {
+  if (!preview.clientWidth || !preview.clientHeight) return;
+  const svg = preview.querySelector(".paper-content svg");
+  if (!svg) return;
+  preview.classList.add("measuring");
+  try {
+    const box = svg.getBBox({stroke: true});
+    const matrix = svg.getScreenCTM();
+    if (!matrix || (!box.width && !box.height)) return;
+    const corners = [box.x, box.x + box.width].flatMap(x =>
+      [box.y, box.y + box.height].map(y => new DOMPoint(x, y).matrixTransform(matrix)));
+    const xs = corners.map(point => point.x), ys = corners.map(point => point.y);
+    const left = Math.min(...xs), right = Math.max(...xs);
+    const top = Math.min(...ys), bottom = Math.max(...ys);
+    const frame = preview.getBoundingClientRect();
+    const scale = Math.min(width / (right - left), height / (bottom - top));
+    if (!Number.isFinite(scale)) return;
+    preview.style.setProperty("--art-scale", String(scale * .98));
+    preview.style.setProperty("--art-x", (frame.left + frame.right - left - right) / 2 + "px");
+    preview.style.setProperty("--art-y", (frame.top + frame.bottom - top - bottom) / 2 + "px");
+  } finally {
+    preview.classList.remove("measuring");
+  }
 }
 
 function syncPreviewLayers(card, job) {
