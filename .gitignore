@@ -1,4 +1,7 @@
 venv/
+.venv*/
+.planner-venv/
+.planner-token
 __pycache__/
 *.pyc
 uploads/*
@@ -12,3 +15,4 @@ update.lock
 *.swp
 *.swo
 *~
+work-test.plob.svg

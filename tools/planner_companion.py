@@ -1,0 +1,132 @@
+"""Local HTTP companion that plans SVGs for the Pi-hosted Plotter Hub UI."""
+
+import argparse
+import hmac
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from plan_svg import plan
+
+
+MAX_UPLOAD_BYTES = 256 * 1024 * 1024
+PLAN_LOCK = threading.Lock()
+
+
+class PlannerHandler(BaseHTTPRequestHandler):
+    server_version = "PlotterHubPlanner/1.0"
+
+    def _cors(self) -> None:
+        origin = self.headers.get("Origin")
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+
+    def _authorized(self) -> bool:
+        supplied = self.headers.get("X-PlotterHub-Planner-Token", "")
+        return hmac.compare_digest(supplied, self.server.planner_token)
+
+    def _error(self, status: int, message: str) -> None:
+        body = message.encode("utf-8")
+        self.send_response(status)
+        self._cors()
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._cors()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            "Content-Type, X-PlotterHub-Planner-Token, X-Source-Filename",
+        )
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        if urlparse(self.path).path != "/health":
+            self._error(404, "Not found")
+            return
+        if not self._authorized():
+            self._error(401, "Invalid planner token")
+            return
+        body = b'{"ok":true}'
+        self.send_response(200)
+        self._cors()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path != "/plan":
+            self._error(404, "Not found")
+            return
+        if not self._authorized():
+            self._error(401, "Invalid planner token")
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            model = int(parse_qs(parsed.query).get("model", ["2"])[0])
+        except ValueError:
+            self._error(400, "Invalid content length or plotter model")
+            return
+        if length <= 0 or length > MAX_UPLOAD_BYTES or model not in range(1, 9):
+            self._error(400, "Invalid SVG size or plotter model")
+            return
+        if not PLAN_LOCK.acquire(blocking=False):
+            self._error(409, "The local planner is already busy")
+            return
+        try:
+            with tempfile.TemporaryDirectory(prefix="plotterhub-planner-") as temp:
+                source = Path(temp) / "input.svg"
+                output = Path(temp) / "output.plob.svg"
+                remaining = length
+                with source.open("wb") as destination:
+                    while remaining:
+                        chunk = self.rfile.read(min(1024 * 1024, remaining))
+                        if not chunk:
+                            raise ValueError("Upload ended before Content-Length")
+                        destination.write(chunk)
+                        remaining -= len(chunk)
+                plan(source, output, model)
+                size = output.stat().st_size
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type", "image/svg+xml")
+                self.send_header("Content-Length", str(size))
+                self.send_header("Content-Disposition", 'attachment; filename="output.plob.svg"')
+                self.end_headers()
+                with output.open("rb") as result:
+                    while chunk := result.read(1024 * 1024):
+                        self.wfile.write(chunk)
+        except Exception as error:
+            self._error(500, f"Planning failed: {error}")
+        finally:
+            PLAN_LOCK.release()
+
+    def log_message(self, format_string: str, *args) -> None:
+        print(f"{self.client_address[0]} - {format_string % args}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--token", required=True)
+    parser.add_argument("--port", type=int, default=38473)
+    args = parser.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), PlannerHandler)
+    server.planner_token = args.token
+    print(f"Plotter Hub local planner: http://127.0.0.1:{args.port}", flush=True)
+    print(f"Planner token: {args.token}", flush=True)
+    print("Keep this window open while using Plan locally. Press Ctrl+C to stop.", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

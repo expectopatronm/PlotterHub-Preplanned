@@ -278,6 +278,12 @@
         <span data-i18n="upload.drop_hint">Drop SVGs here (or click) to add to the queue</span>
       </label>
       <input type="file" id="file-input" accept=".svg,image/svg+xml" multiple class="visually-hidden" />
+      <div class="planning-controls" aria-label="Planning location">
+        <label><input type="radio" name="planning-mode" value="pi" checked /> Plan on Pi</label>
+        <label><input type="radio" name="planning-mode" value="local" /> Plan locally</label>
+        <input id="planner-token" type="password" placeholder="Local planner token" autocomplete="off" hidden />
+        <span id="planner-hint" class="muted" hidden>Run <code>.\tools\start_planner.ps1</code> on this laptop, then paste its token.</span>
+      </div>
       <div id="upload-error" class="error" hidden></div>
     </section>
 

@@ -10,6 +10,12 @@ NS = {"svg": SVG_NS, "inkscape": INKSCAPE_NS}
 LAYER_TAG = f"{{{SVG_NS}}}g"
 GROUPMODE_ATTR = f"{{{INKSCAPE_NS}}}groupmode"
 LABEL_ATTR = f"{{{INKSCAPE_NS}}}label"
+PLOB_ESTIMATE_KEYS = {
+    "estimated_total_seconds": float,
+    "distance_pendown_m": float,
+    "distance_total_m": float,
+    "pen_lifts": int,
+}
 
 
 def parse_dim_to_mm(s: str) -> float | None:
@@ -36,12 +42,76 @@ def _top_level_layers(root):
     return [g for g in root if g.tag == LAYER_TAG and g.get(GROUPMODE_ATTR) == "layer"]
 
 
+def plob_info(root, model: int | None = None) -> dict:
+    """Return validated AxiDraw Plob metadata, or ``{"is_plob": False}``."""
+    nodes = root.xpath("//*[self::svg:plotdata|self::plotdata]", namespaces=NS)
+    if not nodes:
+        return {"is_plob": False}
+    plotdata = nodes[0]
+    plob_model = plotdata.get("model")
+    plob_version = plotdata.get("plob_version")
+    if not plob_model or not plob_version:
+        return {"is_plob": False}
+
+    try:
+        from axidrawinternal import digest_svg
+        valid = digest_svg.verify_plob(root, model or int(plob_model))
+    except (ImportError, TypeError, ValueError):
+        valid = False
+    if not valid:
+        return {"is_plob": False}
+
+    estimate = {}
+    metadata = root.find(f"{{{SVG_NS}}}metadata")
+    if metadata is None:
+        metadata = root.find("metadata")
+    if metadata is not None:
+        for key, cast in PLOB_ESTIMATE_KEYS.items():
+            value = metadata.get(f"plotterhub_{key}")
+            if value is not None:
+                try:
+                    estimate[key] = cast(float(value)) if cast is int else cast(value)
+                except ValueError:
+                    pass
+    source = {}
+    if metadata is not None:
+        for key in ("source_width", "source_height"):
+            value = metadata.get(f"plotterhub_{key}")
+            if value:
+                source[f"plob_{key}"] = value
+        for key in ("source_width_mm", "source_height_mm"):
+            value = metadata.get(f"plotterhub_{key}")
+            if value:
+                try:
+                    source[f"plob_{key}"] = float(value)
+                except ValueError:
+                    pass
+        source["plob_auto_rotated"] = (
+            metadata.get("plotterhub_auto_rotated", "false").lower() == "true"
+        )
+    return {
+        "is_plob": True,
+        "plob_model": int(plob_model),
+        "plob_version": plob_version,
+        "plob_estimate": estimate or None,
+        **source,
+    }
+
+
+def read_plob_info(svg_path: Path, model: int | None = None) -> dict:
+    tree = etree.parse(str(svg_path))
+    return plob_info(tree.getroot(), model)
+
+
 def parse_layers(svg_path: Path) -> dict:
     tree = etree.parse(str(svg_path))
     root = tree.getroot()
+    digest = plob_info(root)
     layers = []
     for i, g in enumerate(_top_level_layers(root)):
         label = g.get(LABEL_ATTR) or f"Layer {i + 1}"
+        if digest["is_plob"] and label == "__digest-root__":
+            label = "Preplanned plot"
         layers.append(
             {
                 "index": i,
@@ -49,6 +119,10 @@ def parse_layers(svg_path: Path) -> dict:
                 "addressable": bool(label) and label[0].isdigit(),
             }
         )
+    # Ordinary SVGs do not have Inkscape's layer metadata. Treat the complete
+    # document as one virtual layer so they remain valid plotting inputs.
+    if not layers:
+        layers.append({"index": 0, "label": "Plot", "addressable": False})
     return {
         "layers": layers,
         "width": root.get("width", ""),
@@ -56,6 +130,7 @@ def parse_layers(svg_path: Path) -> dict:
         "viewBox": root.get("viewBox", ""),
         "width_mm": parse_dim_to_mm(root.get("width", "")),
         "height_mm": parse_dim_to_mm(root.get("height", "")),
+        **digest,
     }
 
 
@@ -63,7 +138,13 @@ def filter_to_layers(svg_path: Path, keep_indices: list[int], out_path: Path) ->
     tree = etree.parse(str(svg_path))
     root = tree.getroot()
     keep = set(keep_indices)
-    for i, g in enumerate(_top_level_layers(root)):
+    layers = _top_level_layers(root)
+    if not layers:
+        if 0 not in keep:
+            raise ValueError("The virtual Plot layer must be selected")
+        tree.write(str(out_path), xml_declaration=True, encoding="utf-8")
+        return
+    for i, g in enumerate(layers):
         if i not in keep:
             g.getparent().remove(g)
     tree.write(str(out_path), xml_declaration=True, encoding="utf-8")

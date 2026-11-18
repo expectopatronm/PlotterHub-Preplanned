@@ -330,6 +330,11 @@ def compute_preview(job: dict, svg_path: Path,
     if cached is not None:
         return cached
 
+    if job.get("preplanned") and job.get("plob_estimate"):
+        estimate = job["plob_estimate"]
+        _preview_cache_put(cache_key, estimate)
+        return estimate
+
     if cancel_event is not None and cancel_event.is_set():
         return None
 
@@ -612,7 +617,7 @@ def _run_optimize_phase(job_id: str, src_path: Path, stages: list) -> Path | Non
     queue calls back and we flip to ``optimizing``.
     """
     job = state.get_job(job_id)
-    if job is None or not job.get("optimize_svg"):
+    if job is None or job.get("preplanned") or not job.get("optimize_svg"):
         return src_path
 
     opt_path = src_path.with_name(f"{job['svg_id']}.opt.svg")
@@ -855,6 +860,8 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
 
         if mode == "res_plot":
             current_svg = Path(job["resume_path"])
+        elif job.get("preplanned"):
+            current_svg = svg_path
         else:
             filtered = svg_path.with_name(f"{job['svg_id']}.s{i}.filt.svg")
             svg_utils.filter_to_layers(svg_path, stage["layer_indices"], filtered)

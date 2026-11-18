@@ -17,6 +17,32 @@ const calibrateBtn = $("calibrate-btn");
 const cancelBtn = $("cancel-btn");
 const jobCardTemplate = $("job-card-template");
 const queueProgress = $("queue-progress");
+const plannerToken = $("planner-token");
+const plannerHint = $("planner-hint");
+const LOCAL_PLANNER_URL = "http://127.0.0.1:38473";
+
+function planningMode() {
+  return document.querySelector("input[name='planning-mode']:checked")?.value || "pi";
+}
+
+function syncPlannerControls() {
+  const local = planningMode() === "local";
+  plannerToken.hidden = !local;
+  plannerHint.hidden = !local;
+  localStorage.setItem("plotterhub-planning-mode", planningMode());
+}
+
+for (const radio of document.querySelectorAll("input[name='planning-mode']")) {
+  radio.addEventListener("change", syncPlannerControls);
+}
+const savedPlanningMode = localStorage.getItem("plotterhub-planning-mode");
+const savedPlanningRadio = document.querySelector(`input[name='planning-mode'][value='${savedPlanningMode}']`);
+if (savedPlanningRadio) savedPlanningRadio.checked = true;
+plannerToken.value = localStorage.getItem("plotterhub-planner-token") || "";
+plannerToken.addEventListener("change", () => {
+  localStorage.setItem("plotterhub-planner-token", plannerToken.value.trim());
+});
+syncPlannerControls();
 
 function statusLabel(key) {
   return t(`status.${key}`);
@@ -149,7 +175,7 @@ function isSvgFile(file) {
   return /\.svg$/i.test(file.name || "");
 }
 
-function handleDroppedFiles(fileList) {
+async function handleDroppedFiles(fileList) {
   const files = Array.from(fileList || []);
   const ok = files.filter(isSvgFile);
   const bad = files.filter((f) => !isSvgFile(f));
@@ -162,7 +188,7 @@ function handleDroppedFiles(fileList) {
     uploadError.hidden = true;
     uploadError.textContent = "";
   }
-  for (const f of ok) uploadAndQueue(f);
+  for (const f of ok) await uploadAndQueue(f);
 }
 
 async function uploadAndQueue(file) {
@@ -171,9 +197,31 @@ async function uploadAndQueue(file) {
   uploadError.textContent = "";
   dropZone.classList.add("loading");
   label.textContent = t("upload.processing", { name: file.name });
-  const fd = new FormData();
-  fd.append("file", file);
   try {
+    let uploadFile = file;
+    if (planningMode() === "local" && !/\.plob\.svg$/i.test(file.name)) {
+      const token = plannerToken.value.trim();
+      if (!token) throw new Error("Enter the token printed by tools\\start_planner.ps1.");
+      localStorage.setItem("plotterhub-planner-token", token);
+      label.textContent = `Planning ${file.name} on this laptop…`;
+      const planned = await fetch(`${LOCAL_PLANNER_URL}/plan?model=${appSettings.plotter_model}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-PlotterHub-Planner-Token": token,
+          "X-Source-Filename": encodeURIComponent(file.name),
+        },
+        body: file,
+      });
+      if (!planned.ok) throw new Error(`Local planning failed: ${await readErr(planned)}`);
+      const blob = await planned.blob();
+      const outputName = file.name.replace(/\.svg$/i, "") + ".plob.svg";
+      uploadFile = new File([blob], outputName, { type: "image/svg+xml" });
+      label.textContent = `Uploading ${outputName} to the Pi…`;
+    }
+
+    const fd = new FormData();
+    fd.append("file", uploadFile);
     const res = await fetch("/upload", { method: "POST", body: fd });
     if (!res.ok) throw new Error(await readErr(res));
     const svg = await res.json();
@@ -186,14 +234,16 @@ async function uploadAndQueue(file) {
     }
 
     // Auto-detect paper
-    const detected = detectPaper(svg.width_mm, svg.height_mm);
+    const sourceW = svg.plob_source_width_mm || svg.width_mm;
+    const sourceH = svg.plob_source_height_mm || svg.height_mm;
+    const detected = detectPaper(sourceW, sourceH);
     const portraitDims = PAPER_SIZES[detected.preset];
     const { w, h } = computePaperDims(detected.preset, detected.orientation,
-      svg.width_mm || 210, svg.height_mm || 297);
+      sourceW || 210, sourceH || 297);
 
     const jobReq = {
       svg_id: svg.id,
-      filename: svg.filename || file.name,
+      filename: svg.filename || uploadFile.name,
       layer_selections,
       pause_between_layers: appSettings.pause_between_layers_default,
       pause_after_job: appSettings.pause_after_job_default,
@@ -428,6 +478,13 @@ function createCardForJob(job) {
   card.querySelector(".optimize-reloop").checked = job.optimize_svg_reloop !== false;
   card.querySelector(".optimize-tolerance").value = (job.optimize_svg_tolerance_mm ?? 0.10).toFixed(2);
   applyOptimizeEnabledStyle(card);
+  if (job.preplanned) {
+    card.querySelectorAll(
+      "[data-section='paper'] input, [data-section='paper'] select, [data-section='paper'] button, " +
+      "[data-section='margins'] input, [data-section='transform'] input, " +
+      "[data-section='optimize'] input, [data-section='optimize'] button"
+    ).forEach((element) => { element.disabled = true; });
+  }
 
   // Clicking the card header toggles expansion; action buttons stop propagation.
   card.querySelector(".job-card-head").addEventListener("click", () => toggleCardExpanded(card));
@@ -779,11 +836,14 @@ function renderPreview(card, job) {
   const ctx = cardCtx.get(job.job_id);
   if (!ctx || !ctx.svg) return;
   const previewEl = card.querySelector(".svg-preview");
+  previewEl.classList.toggle("preplanned", !!job.preplanned);
   if (!previewEl.dataset.rendered) {
     previewEl.innerHTML = `<div class="paper"><div class="paper-margins" hidden></div><div class="paper-content">${ctx.svg.text}</div><div class="pen-cursor" hidden></div></div>`;
     previewEl.dataset.rendered = "1";
   }
-  card.querySelector(".svg-dims").textContent = `${formatDim(ctx.svg.width)} × ${formatDim(ctx.svg.height)}`;
+  const displayWidth = job.plob_source_width || ctx.svg.width;
+  const displayHeight = job.plob_source_height || ctx.svg.height;
+  card.querySelector(".svg-dims").textContent = `${formatDim(displayWidth)} × ${formatDim(displayHeight)}`;
   // Optional paper stock (API-set), right-aligned opposite the size.
   card.querySelector(".preview-paper-name").textContent = job.paper_name || "";
   updatePreviewTransform(card, job);
@@ -952,8 +1012,9 @@ function updatePreviewTransform(card, job) {
   if (w <= 0 || h <= 0) return;
   paper.style.aspectRatio = `${w} / ${h}`;
 
-  const svgW = ctx.svg.width_mm || w;
-  const svgH = ctx.svg.height_mm || h;
+  const rotatedPlob = !!(job.preplanned && job.plob_auto_rotated);
+  const svgW = rotatedPlob ? w : (ctx.svg.width_mm || w);
+  const svgH = rotatedPlob ? h : (ctx.svg.height_mm || h);
   const mt = job.margin_top_mm, mr = job.margin_right_mm, mb = job.margin_bottom_mm, ml = job.margin_left_mm;
   const aW = Math.max(0, w - ml - mr);
   const aH = Math.max(0, h - mt - mb);
@@ -993,6 +1054,19 @@ function updatePreviewTransform(card, job) {
   const mmToPx = Math.min(availW / extentW, availH / extentH);
   paper.style.width = `${w * mmToPx}px`;
   paper.style.height = `${h * mmToPx}px`;
+
+  if (rotatedPlob) {
+    const internalW = ctx.svg.width_mm || h;
+    const internalH = ctx.svg.height_mm || w;
+    content.style.left = `${((w - internalW) / 2) * mmToPx}px`;
+    content.style.top = `${((h - internalH) / 2) * mmToPx}px`;
+    content.style.width = `${internalW * mmToPx}px`;
+    content.style.height = `${internalH * mmToPx}px`;
+    content.style.transformOrigin = "center center";
+    content.style.transform = "rotate(90deg)";
+    margins.hidden = true;
+    return;
+  }
 
   content.style.left = `${(offX / w) * 100}%`;
   content.style.top = `${(offY / h) * 100}%`;

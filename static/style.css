@@ -202,6 +202,18 @@ main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+.planning-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.planning-controls label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.planning-controls #planner-token { min-width: 18rem; }
+.planning-controls #planner-hint { flex-basis: 100%; }
+
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
 @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } }
 
@@ -231,6 +243,11 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem 0; color: #666; }
   position: absolute;
 }
 .paper-content svg { width: 100%; height: 100%; display: block; }
+.svg-preview.preplanned .paper-content polyline {
+  fill: none;
+  stroke: #111;
+  stroke-width: 0.01;
+}
 
 .pen-cursor {
   position: absolute;

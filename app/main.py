@@ -103,24 +103,34 @@ def index():
 
 # SVG storage -------------------------------------------------------------
 
+async def _store_svg_upload(file: UploadFile, path: Path) -> None:
+    """Stream an SVG upload to disk without duplicating large files in RAM."""
+    first = await file.read(4096)
+    head = first.lstrip(b"\xef\xbb\xbf").lstrip()
+    if not head.startswith(b"<"):
+        raise ValueError("not SVG")
+    with path.open("wb") as destination:
+        destination.write(first)
+        while chunk := await file.read(1024 * 1024):
+            destination.write(chunk)
+
+
 @app.post("/upload")
 async def upload(file: UploadFile = File(...)):
-    data = await file.read()
-    # Sniff the bytes before writing: SVG starts with '<' (optionally after a
-    # UTF-8 BOM and whitespace). Anything binary (JPG/PNG/PDF/...) fails fast
-    # with a clean message rather than the lxml parse trace.
-    head = data.lstrip(b"\xef\xbb\xbf").lstrip()
-    if not head.startswith(b"<"):
-        raise _coded(400, "not_svg")
     svg_id = uuid.uuid4().hex[:8]
     path = UPLOAD_DIR / f"{svg_id}.svg"
-    path.write_bytes(data)
+    try:
+        await _store_svg_upload(file, path)
+    except ValueError:
+        path.unlink(missing_ok=True)
+        raise _coded(400, "not_svg")
     try:
         info = svg_utils.parse_layers(path)
     except Exception:
         path.unlink(missing_ok=True)
         raise _coded(400, "invalid_svg")
-    optimize_queue.enqueue_for_upload(svg_id)
+    if not info["is_plob"]:
+        optimize_queue.enqueue_for_upload(svg_id)
     return {"id": svg_id, "filename": file.filename or "upload.svg", **info}
 
 
@@ -277,6 +287,13 @@ def create_job(req: JobCreate):
     if not any(s.get("selected", True) for s in (req.layer_selections or [])):
         raise _coded(400, "select_one_layer")
     payload = req.model_dump()
+    digest = svg_utils.read_plob_info(path, config.PLOTTER_MODEL)
+    if digest["is_plob"]:
+        payload["preplanned"] = True
+        payload.update({k: v for k, v in digest.items() if k.startswith("plob_")})
+        payload["optimize_svg"] = False
+    elif svg_utils.read_plob_info(path)["is_plob"]:
+        raise _coded(400, "plob_model_mismatch")
     _clamp_job_fields(payload, payload.get("paper_width_mm"),
                       payload.get("paper_height_mm"))
     job = state.add_job(payload)
@@ -303,11 +320,39 @@ def update_job(job_id: str, req: JobUpdate):
     j = state.get_job(job_id)
     if j is None:
         raise _coded(404, "job_not_found")
-    if j["status"] not in ("queued", "completed", "failed", "cancelled"):
-        raise _coded(409, "cannot_edit_active")
     # exclude_unset so the client distinguishes "not sent" from "explicitly null"
     # — needed e.g. for paper_size_name which can be cleared back to None.
     updates = req.model_dump(exclude_unset=True)
+    if j["status"] == "paused":
+        # Resume starts a fresh AxiDraw `res_plot` run, so motion parameters may
+        # safely change at this boundary. Keep geometry and queue semantics
+        # frozen, and update the active stage snapshot used by _run_stage.
+        motion_keys = {"speed_pendown", "speed_penup", "acceleration"}
+        motion = {key: value for key, value in updates.items() if key in motion_keys}
+        if not motion:
+            raise _coded(409, "cannot_edit_active")
+        _clamp_job_fields(motion)
+        stages = [dict(stage) for stage in j.get("stages", [])]
+        index = int(j.get("current_stage_index", 0))
+        if index >= len(stages) or not j.get("resume_path"):
+            raise _coded(409, "no_resume_data")
+        stages[index].update(motion)
+        state.update_job(job_id, **motion, stages=stages,
+                         motion_settings_changed=True)
+        return state.get_job(job_id)
+    if j["status"] not in ("queued", "completed", "failed", "cancelled"):
+        raise _coded(409, "cannot_edit_active")
+    if j.get("preplanned"):
+        immutable = {
+            "layer_selections", "paper_size_name", "paper_width_mm", "paper_height_mm",
+            "margin_top_mm", "margin_right_mm", "margin_bottom_mm", "margin_left_mm",
+            "fit_content", "transform_scale", "transform_rotation_deg",
+            "transform_offset_x_mm", "transform_offset_y_mm", "optimize_svg",
+            "optimize_svg_tolerance_mm", "optimize_svg_linemerge",
+            "optimize_svg_linesimplify", "optimize_svg_linesort", "optimize_svg_reloop",
+        }
+        for key in immutable:
+            updates.pop(key, None)
     # Use the new paper dims if they're being changed; otherwise fall back to
     # the existing job's so transform offsets clamp against the right extent.
     paper_w = updates.get("paper_width_mm", j.get("paper_width_mm"))
@@ -480,13 +525,18 @@ async def api_create_job(file: UploadFile = File(...),
     # Persist the SVG (mirrors /upload).
     svg_id = uuid.uuid4().hex[:8]
     path = UPLOAD_DIR / f"{svg_id}.svg"
-    path.write_bytes(await file.read())
+    try:
+        await _store_svg_upload(file, path)
+    except ValueError:
+        path.unlink(missing_ok=True)
+        raise HTTPException(400, "file is not an SVG")
     try:
         info = svg_utils.parse_layers(path)
     except Exception as e:
         path.unlink(missing_ok=True)
         raise HTTPException(400, f"invalid SVG: {e}")
-    optimize_queue.enqueue_for_upload(svg_id)
+    if not info["is_plob"]:
+        optimize_queue.enqueue_for_upload(svg_id)
 
     paper_width_mm, paper_height_mm, paper_name = _resolve_paper(
         meta.paper_size, info.get("width_mm"), info.get("height_mm"),
@@ -559,6 +609,16 @@ async def api_create_job(file: UploadFile = File(...),
         "optimize_svg_linesort": pick(meta.optimize_svg_linesort, config.OPTIMIZE_SVG_LINESORT_DEFAULT),
         "optimize_svg_reloop": pick(meta.optimize_svg_reloop, config.OPTIMIZE_SVG_RELOOP_DEFAULT),
     }
+    digest = svg_utils.read_plob_info(path, config.PLOTTER_MODEL)
+    if digest["is_plob"]:
+        job_payload.update({
+            "preplanned": True,
+            "optimize_svg": False,
+            **{k: v for k, v in digest.items() if k.startswith("plob_")},
+        })
+    elif svg_utils.read_plob_info(path)["is_plob"]:
+        path.unlink(missing_ok=True)
+        raise HTTPException(400, "Plob was planned for a different plotter model")
     _clamp_job_fields(job_payload, paper_width_mm, paper_height_mm)
     # auto_plot: only kick the worker if no other job is in a runnable or
     # in-progress state (queued / paused / plotting / planning / optimizing /

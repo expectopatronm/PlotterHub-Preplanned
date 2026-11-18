@@ -1,17 +1,16 @@
-"""Update detection against the public GitHub repo.
+"""Update detection against the configured Git repository.
 
-Reads the ``VERSION`` file on ``origin/main`` over HTTPS and compares it with
-the locally installed version. Detection deliberately uses the same ``git
+Reads the ``VERSION`` file on ``origin/main`` and compares it with the locally
+installed version. Detection deliberately uses the same ``git
 fetch`` path the apply step will use: if we can't reach the repo we couldn't
 update anyway, so it's honest to surface the same failure here.
 
-The fetch targets the canonical HTTPS URL explicitly rather than whatever the
-local ``origin`` happens to be — the repo is public, so HTTPS needs no
-credentials, and this works even on a checkout whose ``origin`` is an SSH URL
-with no key configured. ``git fetch`` only writes ``.git``/``FETCH_HEAD``; the
-working tree is never touched.
+The repository defaults to the checkout's ``origin`` and can be overridden
+with ``PLOTTERHUB_REPO_URL``. ``git fetch`` only writes
+``.git``/``FETCH_HEAD``; the working tree is never touched.
 """
 import logging
+import os
 import subprocess
 import time
 
@@ -19,7 +18,6 @@ from . import config
 
 log = logging.getLogger(__name__)
 
-REPO_HTTPS_URL = "https://github.com/Synendo/PlotterHub.git"
 REMOTE_BRANCH = "main"
 CACHE_TTL_S = 3600  # don't hammer GitHub on every page poll
 
@@ -36,6 +34,18 @@ UPDATE_LOCK_TTL_S = 900
 _cache_latest: str | None = None
 _cache_error: bool = False
 _cache_at: float = 0.0
+
+
+def repo_url() -> str:
+    """Return the update source from the environment or checkout origin."""
+    configured = os.getenv("PLOTTERHUB_REPO_URL")
+    if configured:
+        return configured
+    result = subprocess.run(
+        ["git", "-C", str(config.BASE_DIR), "remote", "get-url", "origin"],
+        check=True, capture_output=True, text=True, timeout=5,
+    )
+    return result.stdout.strip()
 
 
 def _parse(v: str | None) -> tuple[int, ...] | None:
@@ -65,7 +75,7 @@ def fetch_remote_version(timeout: float = 8.0) -> str | None:
     try:
         subprocess.run(
             ["git", "-C", base, "fetch", "--quiet",
-             REPO_HTTPS_URL, REMOTE_BRANCH],
+             repo_url(), REMOTE_BRANCH],
             check=True, capture_output=True, timeout=timeout,
         )
         out = subprocess.run(

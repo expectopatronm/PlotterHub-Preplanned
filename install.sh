@@ -15,7 +15,10 @@ PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SERVICE_NAME="plotterhub"
 UNIT_SRC="$PROJECT_DIR/systemd/$SERVICE_NAME.service"
 UNIT_DST="/etc/systemd/system/$SERVICE_NAME.service"
-REPO_URL="https://github.com/Synendo/PlotterHub.git"
+# Self-updates follow the repository this checkout came from. Override this
+# when deploying a working tree without its original .git metadata.
+REPO_URL="${PLOTTERHUB_REPO_URL:-$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null || true)}"
+[ -n "$REPO_URL" ] || REPO_URL="https://github.com/expectopatronm/PlotterHub-Preplanned.git"
 # The service runs as a specific non-root user. Normally that's whoever invokes
 # this script; the self-update path runs the script as root inside a transient
 # unit and passes the user in via SERVICE_USER (falling back to SUDO_USER).

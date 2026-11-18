@@ -6,13 +6,42 @@ A self-hosted plot server for the iDraw H SE A3 and AxiDraw-class pen plotters. 
 
 Open `http://plotterhub.local` (or whatever your Pi's hostname is) and you get a drag-and-drop UI with layer-by-layer plotting, pen-change pauses, paper-size presets, and a live pen-position cursor.
 
+## Preplanned large-SVG workflow
+
+This fork adds laptop-side planning for drawings that are too expensive to
+prepare comfortably on a low-memory Raspberry Pi. The planner produces an
+official, model-specific AxiDraw Plob; Plotter Hub validates it, reads its
+embedded estimate, and sends it to the driver without repeating the expensive
+SVG conversion on the Pi.
+
+```mermaid
+flowchart LR
+    A[Large SVG] --> B[One-command laptop planner]
+    B --> C[Validated AxiDraw Plob]
+    C -->|Wi-Fi upload| D[Plotter Hub on Raspberry Pi]
+    D --> E[iDraw / AxiDraw plotter]
+    F[Pause and edit motion settings] --> D
+    D --> G[Resume from checkpoint]
+```
+
+Highlights added by this fork:
+
+- Ordinary SVGs no longer require Inkscape layer metadata.
+- A self-bootstrapping Windows planner keeps AxiDraw dependencies inside the repository.
+- Preplanned files carry source dimensions, rotation metadata, and time/distance estimates.
+- The Pi bypasses optimization, filtering, transforms, and preview planning for validated Plobs.
+- A paused plot can safely adopt new pen-down speed, pen-up speed, and acceleration values before resuming.
+- Large uploads stream to disk rather than being duplicated in Raspberry Pi memory.
+
 ## Background
 
 I didn't like that my iDraw H SE A3 plotter had to stay connected to my laptop to run a plot. Luckily it's compatible with the great [AxiDraw software](https://axidraw.com/), which can be installed on a Raspberry Pi — this repo is just a UI around [AxiDraw's Python library](https://axidraw.com/doc/py_api/).
 
 I also had a look at [saxi](https://github.com/nornagon/saxi), but it didn't support the physical pause button on my iDraw. AxiDraw does recognize button presses, so Plotter Hub supports it: press the button once to pause, press it a second time to resume the plot. The same button also continues to the next layer when the plot is paused for a pen change.
 
-**Disclaimer:** this code was completely created by [Claude Code](https://claude.com/claude-code) (Claude Opus 4.7-4.8, 1M-context).
+**Upstream note:** the original Plotter Hub project was created with
+[Claude Code](https://claude.com/claude-code). This fork preserves the upstream
+MIT license and adds the preplanning and large-SVG workflow described above.
 
 ## Features
 
@@ -100,10 +129,13 @@ Raspberry Pi OS Lite doesn't ship with git, so install it first if needed, then 
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/Synendo/PlotterHub.git ~/PlotterHub
+git clone https://github.com/expectopatronm/PlotterHub-Preplanned.git ~/PlotterHub
 cd ~/PlotterHub
 ./install.sh
 ```
+
+This fork is private by default, so cloning it requires GitHub authentication.
+Alternatively, copy the checkout to the Pi as shown under **Development**.
 
 The script is idempotent — re-run after `git pull` to update dependencies and restart the service. Concretely:
 
@@ -145,11 +177,15 @@ When a newer version is published on `main`, a banner appears at the top of the 
 
 - **Update now** pulls the latest version, re-runs `install.sh`, and restarts the service. The installer log streams live in a dialog and the page reconnects on its own once the new version is up (don't close the tab — it takes a minute or two).
 - **Skip** hides the banner for that version; it comes back only when a *newer* version is released. You can still start the update later from Settings (the skip just suppresses the banner).
-- The check queries the public GitHub repo over HTTPS (no credentials needed) and is cached for an hour, so a freshly published release may not show immediately — **Check now** forces a fresh check.
+- The check follows the checkout's `origin` repository and is cached for an hour, so a freshly published release may not show immediately — **Check now** forces a fresh check. A private origin requires the Pi's service user to have GitHub access.
 
 Updates are **refused while a plot is running** (wait until the queue is idle), and a second update can't start while one is already in progress. If the app folder has **local changes**, the update asks you to confirm before overwriting them — your settings, job queue, and uploads are always kept (they're gitignored, so `git reset` never touches them).
 
 Under the hood: `install.sh` installs a small root-owned helper at `/usr/local/sbin/plotterhub-update` with a scoped NOPASSWD sudoers rule. When triggered it re-launches itself in a transient systemd unit so it survives the service restart, runs `git reset --hard` to the latest `main`, then re-runs `install.sh`. All output is written to `update.log`.
+
+Set `PLOTTERHUB_REPO_URL` while running `install.sh` to override the update
+source, for example when the project was copied to the Pi without its `.git`
+directory.
 
 If an update doesn't come back up, the cause is usually in `update.log` (or `journalctl -u plotterhub -n 50`); ssh in and re-run `./install.sh` to recover.
 
@@ -164,6 +200,43 @@ git pull
 ```
 
 `install.sh` is idempotent, so re-running it is the upgrade path — `apt` skips satisfied packages, `pip` only installs requirements that changed, and the systemd unit is re-templated and restarted. Your `config.json`, `state.json`, and everything under `uploads/` is gitignored and preserved across upgrades; the job queue rehydrates on service start. Uploaded SVGs accumulate in `uploads/` over time — enable *Delete on complete* in Settings, or clear old files periodically, so a small SD card doesn't fill up.
+
+### Preplanning large SVGs
+
+Large SVGs can be converted on a faster computer into AxiDraw's model-specific
+Plob format. Plotter Hub recognizes these files, uses their embedded estimate,
+and skips layer filtering, transforms, optimization, and Pi-side planning:
+
+```powershell
+.\tools\plan_svg.ps1 input.svg output.plob.svg -Model 2
+```
+
+The launcher is self-bootstrapping: it creates an isolated `.planner-venv`
+inside the repository and installs the official AxiDraw Python API on first
+use. It does not require AxiDraw software or an Inkscape extension to be
+installed globally. Windows Python 3.12 (or a `python` command) and internet
+access for the first run are required.
+
+For a seamless browser workflow, start the local companion instead:
+
+```powershell
+.\tools\start_planner.ps1
+```
+
+Keep that terminal open, copy the printed token, select **Plan locally** below
+the Plotter Hub upload area, and paste the token once. The browser sends the
+source SVG only to the companion bound to `127.0.0.1`; the companion returns a
+Plob, and the browser uploads that Plob to the Pi automatically. The token is
+required on every request and is stored only in the laptop browser's local
+storage. **Plan on Pi** retains the original server-side workflow.
+
+The local option currently requires opening Plotter Hub over plain HTTP on the
+trusted LAN, as in the default installation. If Plotter Hub is placed behind
+HTTPS, browser mixed-content policy may block the HTTP localhost companion.
+
+Upload `output.plob.svg` normally. Geometry and optimization settings are fixed
+by the digest, while plot speed, acceleration, pause, resume, and cancel remain
+available. A Plob planned for another plotter model is rejected.
 
 Before upgrading (either way), it's cleanest to wait until the queue is idle (or the active job is `paused` / `awaiting_pen_change`). If you do upgrade mid-plot via the manual path, the graceful-shutdown handler pauses the active job and queue persistence restores it as a resumable paused job on the next start.
 
