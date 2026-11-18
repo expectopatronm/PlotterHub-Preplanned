@@ -8,7 +8,14 @@ A browser-based control desk for iDraw and AxiDraw pen plotters. Drop an SVG ont
 
 ## Using the control desk
 
-Open `http://plotterhub.local` or your Pi’s hostname. Choose **Plan on Pi** or **Plan locally**, then drop one or more SVGs onto the upload area. Select a drawing under **Up next** to open its setup page.
+Open `http://plotterhub.local` or your Pi’s hostname. The planning switch beneath the upload area controls which machine prepares the pen movements. The Raspberry Pi drives the plotter in both modes.
+
+| Plan location | When to use it |
+| --- | --- |
+| **Plan on Pi** | Drop an ordinary SVG onto the desk and let the Pi prepare and run it. |
+| **Plan locally** | For a dense drawing, use the [Windows laptop planner](#preplanning-large-svgs) to prepare the movements before sending the job to the Pi. |
+
+Drop one or more SVGs onto the upload area. Select a drawing under **Up next** to open its setup page.
 
 | Job setup | App settings |
 | --- | --- |
@@ -17,14 +24,23 @@ Open `http://plotterhub.local` or your Pi’s hostname. Choose **Plan on Pi** or
 
 ### Follow the pen
 
-The center panel follows the active print. **Black** strokes show the planned path, **orange** shows completed pen-down travel, and the dot marks the position reported by the driver. Use **Pause** for an immediate pause request, or **Pause at Pen Lift** to finish the current stroke. After the job finishes, its trace stays visible while it remains in the queue.
+On a rosette, several curves can cross the same patch of paper. To see which pass the pen is making, look at the center panel. **Black** shows the planned paths, **orange** traces completed pen-down movement, and the **dot** marks the latest position reported by the driver.
+
+[![Early, middle and late views of a simulated rosette plot. Orange gradually covers the black paths as the pen advances.](docs/images/pen-trace.jpg)](docs/images/pen-trace.jpg)
+
+<details>
+<summary>Watch the simulated pen trace in motion</summary>
 
 <p align="center">
   <img src="docs/images/plot-progress.gif" width="420" alt="The driver-reported pen cursor moves around a rosette as the planned black lines turn orange.">
   <br><em>Control desk preview with simulated plotter telemetry.</em>
 </p>
 
-The driver can report motion slightly ahead of the physical pen. The server keeps the trace in memory for the current session, so restarting it clears the stroke history.
+</details>
+
+To inspect the sheet between strokes, choose **Pause at Pen Lift**. The plotter finishes the current stroke before pausing, which helps avoid leaving a dot in the middle of a line. Use **Pause** when you need to request a stop immediately.
+
+The driver can report motion slightly ahead of the physical pen. After a job finishes, its trace stays visible while the job remains in the queue. Restarting the server clears the stroke history.
 
 ## Preplanned large-SVG workflow
 
