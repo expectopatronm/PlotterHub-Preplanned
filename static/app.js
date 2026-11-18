@@ -19,10 +19,6 @@ const jobCardTemplate = $("job-card-template");
 const queueProgress = $("queue-progress");
 const queueCount = $("queue-count");
 const featuredPreview = $("featured-preview");
-const featuredPendown = $("featured-pendown");
-const featuredLifts = $("featured-lifts");
-const featuredSpeed = $("featured-speed");
-const featuredAcceleration = $("featured-acceleration");
 const activeSummaryStatus = $("active-summary-status");
 const activeSummaryTitle = $("active-summary-title");
 const activeSummaryFile = $("active-summary-file");
@@ -393,6 +389,25 @@ function computePaperDims(preset, orientation, customW, customH) {
 
 // ───── Queue rendering ───────────────────────────────────────────────────
 
+let selectedJobId = null;
+const jobPicker = $("job-picker");
+function selectQueueJob(id) {
+  selectedJobId = id;
+  cardEls.forEach((card, key) => {
+    card.hidden = key !== id;
+    if (!card.hidden && card.querySelector(".job-body").hidden) toggleCardExpanded(card);
+  });
+  jobPicker.value = id || "";
+}
+jobPicker.addEventListener("change", () => selectQueueJob(jobPicker.value));
+$("queue-section").addEventListener("click", (event) => {
+  if (event.target.closest(".add-queue-file")) {
+    showDeskView("home");
+    fileInput.click();
+  }
+  if (event.target.closest(".close-job")) showDeskView("home");
+});
+
 function renderQueue() {
   const ids = new Set(serverState.queue.map((j) => j.job_id));
   // Remove cards for jobs that no longer exist
@@ -416,22 +431,65 @@ function renderQueue() {
     }
     updateCard(card, job);
   }
+  const options = serverState.queue.map((job, i) => {
+    const number = String(i + 1).padStart(2, "0");
+    return new Option("Job " + number, job.job_id);
+  });
+  jobPicker.replaceChildren(...options);
+  jobPicker.hidden = !options.length;
+  selectQueueJob(ids.has(selectedJobId) ? selectedJobId : serverState.queue[0]?.job_id);
   queueEmpty.hidden = serverState.queue.length > 0;
-  queueControls.hidden = serverState.queue.length === 0;
-  queueCount.textContent = String(serverState.queue.length);
-  refreshThemedSelects();
+  queueControls.hidden = false;
+
   renderFeaturedJob();
+  renderQueueOverview();
+}
+
+function renderQueueOverview() {
+  const overview = $("queue-overview");
+  overview.replaceChildren();
+  const upcoming = serverState.queue.filter((job) => job.job_id !== serverState.active_id);
+  queueCount.textContent = String(upcoming.length);
+  upcoming.forEach((job, index) => {
+    const card = cardEls.get(job.job_id);
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "queue-overview-item";
+    const number = document.createElement("strong");
+    number.className = "queue-overview-number";
+    number.textContent = String(index + 1).padStart(2, "0");
+    const thumb = document.createElement("span");
+    thumb.className = "queue-overview-thumb";
+    const artwork = card?.querySelector(".paper-content svg");
+    if (artwork) { const copy = artwork.cloneNode(true); copy.setAttribute("aria-hidden", "true"); thumb.appendChild(copy); }
+    const details = document.createElement("span");
+    details.className = "queue-overview-details";
+    const name = document.createElement("strong");
+    name.textContent = job.name || job.filename || "SVG";
+    const status = document.createElement("small");
+    const count = cardCtx.get(job.job_id)?.svg?.pathCount;
+    const preset = job.paper_size_name || guessPresetFromDims(job.paper_width_mm, job.paper_height_mm).preset;
+    status.textContent = [preset, count == null ? statusLabel(job.status) : count.toLocaleString() + " paths"].join(" · ");
+    details.append(name, status);
+    row.append(number, thumb, details);
+    row.addEventListener("click", () => {
+      if (!card) return;
+      selectQueueJob(job.job_id);
+      showDeskView("queue");
+    });
+    overview.appendChild(row);
+  });
 }
 
 function renderFeaturedJob() {
   const job = serverState.queue.find((item) => item.job_id === serverState.active_id)
     || serverState.queue[0];
+  $("surface-name").textContent = job ? (cardEls.get(job.job_id)?.querySelector(".paper-size")?.selectedOptions[0]?.textContent || formatPaperLabel(job)) : "—";
   if (!job) {
-    featuredPreview.innerHTML = '<div class="featured-empty">Drop an SVG to begin</div>';
-    featuredPendown.textContent = "—";
-    featuredLifts.textContent = "—";
-    featuredSpeed.textContent = "—";
-    featuredAcceleration.textContent = "—";
+    featuredPreview.innerHTML = '<img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing">';
+    activeSummaryStatus.hidden = true;
+    activeSummaryTitle.textContent = "No active job";
+    activeSummaryFile.textContent = "";
     return;
   }
 
@@ -442,27 +500,22 @@ function renderFeaturedJob() {
     featuredPreview.classList.toggle("preplanned", !!job.preplanned);
     const paper = featuredPreview.querySelector(".paper");
     if (paper) {
-      const width = parseFloat(paper.style.width);
-      const height = parseFloat(paper.style.height);
-      const style = getComputedStyle(featuredPreview);
-      const availableWidth = featuredPreview.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const availableHeight = featuredPreview.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-      if (width > 0 && height > 0 && availableWidth > 0 && availableHeight > 0) {
-        paper.style.transform = `scale(${Math.min(availableWidth / width, availableHeight / height)})`;
+      const bounds = paper.querySelector(".paper-content")?.getBoundingClientRect();
+      if (bounds?.width && bounds.height) {
+        const frame = featuredPreview.getBoundingClientRect();
+        const scale = .96 * Math.min(frame.width / bounds.width, frame.height / bounds.height);
+        const dx = frame.left + frame.width / 2 - bounds.left - bounds.width / 2;
+        const dy = frame.top + frame.height / 2 - bounds.top - bounds.height / 2;
+        paper.style.transform = "scale(" + scale + ") translate(" + dx + "px," + dy + "px)";
       }
     }
   } else {
     featuredPreview.innerHTML = '<div class="featured-empty">Preparing preview…</div>';
   }
-  featuredPendown.textContent = job.distance_pendown_m != null
-    ? `${job.distance_pendown_m.toFixed(2)} m` : "—";
-  featuredLifts.textContent = job.pen_lifts != null
-    ? Number(job.pen_lifts).toLocaleString() : "—";
-  featuredSpeed.textContent = `${job.speed_pendown} / ${job.speed_penup}`;
-  featuredAcceleration.textContent = String(job.acceleration);
   activeSummaryStatus.textContent = statusLabel(job.status);
-  activeSummaryTitle.textContent = job.status === "plotting" ? "NOW PLOTTING" : statusLabel(job.status).toUpperCase();
-  activeSummaryFile.textContent = job.filename || "";
+  activeSummaryStatus.hidden = ["plotting", "queued"].includes(job.status);
+  activeSummaryTitle.textContent = job.name || job.filename;
+  activeSummaryFile.textContent = formatPaperLabel(job);
   renderPlotTrace();
 }
 
@@ -470,6 +523,16 @@ function createCardForJob(job) {
   const frag = jobCardTemplate.content.cloneNode(true);
   const card = frag.querySelector(".job-card");
   card.dataset.id = job.job_id;
+  const preview = card.querySelector(".svg-preview");
+  card.querySelector(".preview-tools").addEventListener("click", (event) => {
+    const action = event.target.closest("[data-zoom]")?.dataset.zoom;
+    if (!action) return;
+    const current = Number(preview.style.getPropertyValue("--zoom")) || 1;
+    const bounds = preview.querySelector(".paper-content")?.getBoundingClientRect();
+    const fit = bounds?.width && bounds.height ? current * Math.min(preview.clientWidth / bounds.width, preview.clientHeight / bounds.height) : 1;
+    const zoom = { in: current * 1.25, out: current / 1.25, fit, reset: 1 }[action];
+    preview.style.setProperty("--zoom", Math.max(0.25, Math.min(4, zoom)));
+  });
   // Cards are cloned from a <template> after I18N.init()'s one-time pass, so
   // translate this card's static labels now.
   I18N.applyStatic(card);
@@ -542,7 +605,7 @@ function createCardForJob(job) {
   }
 
   // Clicking the card header toggles expansion; action buttons stop propagation.
-  card.querySelector(".job-card-head").addEventListener("click", () => toggleCardExpanded(card));
+
   card.querySelectorAll(".job-actions button").forEach((b) =>
     b.addEventListener("click", (e) => e.stopPropagation())
   );
@@ -654,6 +717,8 @@ function createCardForJob(job) {
         ctx.svg = meta;
         renderPreview(card, job);
         renderLayers(card, job);
+        renderFeaturedJob();
+        renderQueueOverview();
       }
     });
   } else {
@@ -680,6 +745,8 @@ async function fetchSvgMeta(svg_id) {
     const parser = new DOMParser();
     const doc = parser.parseFromString(text, "image/svg+xml");
     const root = doc.documentElement;
+    const geometry = "path,line,polyline,polygon,circle,ellipse,rect";
+    const pathCount = root.querySelectorAll(geometry).length;
     const layers = [];
     let index = 0;
     for (const child of root.children) {
@@ -687,7 +754,7 @@ async function fetchSvgMeta(svg_id) {
       const mode = child.getAttribute("inkscape:groupmode");
       if (mode !== "layer") continue;
       const label = child.getAttribute("inkscape:label") || t("layer.default_label", { n: index + 1 });
-      layers.push({ index, label, addressable: !!label && /^\d/.test(label) });
+      layers.push({ index, label, pathCount: child.querySelectorAll(geometry).length, addressable: !!label && /^\d/.test(label) });
       index++;
     }
     return {
@@ -696,6 +763,7 @@ async function fetchSvgMeta(svg_id) {
       height: root.getAttribute("height") || "",
       width_mm: parseDimToMm(root.getAttribute("width") || ""),
       height_mm: parseDimToMm(root.getAttribute("height") || ""),
+      pathCount,
       viewBox: root.getAttribute("viewBox") || "",
       layers,
       text,
@@ -830,8 +898,15 @@ function updateCard(card, job) {
     !["queued", "completed", "failed", "cancelled"].includes(job.status);
   card.classList.toggle("active", job.job_id === serverState.active_id);
   card.classList.toggle("readonly", activeBlocks);
-  card.querySelectorAll(".col-form input, .col-form select, .col-form button")
+  card.querySelectorAll(".col-form input, .col-form select, .col-form .card-section button")
     .forEach((el) => { el.disabled = activeBlocks; });
+  if (job.preplanned) {
+    card.querySelectorAll(
+      "[data-section='paper'] input, [data-section='paper'] select, [data-section='paper'] button, " +
+      "[data-section='margins'] input, [data-section='transform'] input, " +
+      "[data-section='optimize'] input, [data-section='optimize'] button"
+    ).forEach((el) => { el.disabled = true; });
+  }
 
   // Auto-expand active card
   if (job.job_id === serverState.active_id && card.querySelector(".job-body").hidden) {
@@ -896,6 +971,7 @@ function renderPreview(card, job) {
     previewEl.innerHTML = `<div class="paper"><div class="paper-margins" hidden></div><div class="paper-content">${ctx.svg.text}</div><div class="pen-cursor" hidden></div></div>`;
     previewEl.dataset.rendered = "1";
   }
+  card.querySelector(".path-count").textContent = ctx.svg.pathCount.toLocaleString() + " paths　|　";
   const displayWidth = job.plob_source_width || ctx.svg.width;
   const displayHeight = job.plob_source_height || ctx.svg.height;
   card.querySelector(".svg-dims").textContent = `${formatDim(displayWidth)} × ${formatDim(displayHeight)}`;
@@ -903,7 +979,6 @@ function renderPreview(card, job) {
   card.querySelector(".preview-paper-name").textContent = job.paper_name || "";
   updatePreviewTransform(card, job);
   syncPreviewLayers(card, job);
-  renderFeaturedJob();
 }
 
 function dispatchValueChange(el) {
@@ -935,7 +1010,7 @@ function resetTransform(card) {
 function applyOptimizeEnabledStyle(card) {
   const on = card.querySelector(".optimize").checked;
   const opts = card.querySelector("[data-section='optimize'] .optimize-options");
-  if (opts) opts.classList.toggle("disabled", !on);
+  if (opts) opts.classList.toggle("inactive", !on);
 }
 
 // Keep the master toggle consistent with the sub-options: if all four steps
@@ -944,7 +1019,7 @@ function syncOptimizeMaster(card) {
   const subs = ["optimize-linemerge", "optimize-linesimplify", "optimize-linesort", "optimize-reloop"];
   const anyOn = subs.some((cls) => card.querySelector("." + cls).checked);
   const master = card.querySelector(".optimize");
-  if (!anyOn && master.checked) master.checked = false;
+  master.checked = anyOn;
   applyOptimizeEnabledStyle(card);
 }
 
@@ -1104,8 +1179,9 @@ function updatePreviewTransform(card, job) {
   const cs = getComputedStyle(previewEl);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const availW = previewEl.clientWidth - padX;
-  const availH = previewEl.clientHeight - padY;
+  // The queue view may be hidden while the dashboard still needs its preview.
+  const availW = (previewEl.clientWidth || 300) - padX;
+  const availH = (previewEl.clientHeight || 360) - padY;
   if (availW <= 0 || availH <= 0) return;
   const mmToPx = Math.min(availW / extentW, availH / extentH);
   paper.style.width = `${w * mmToPx}px`;
@@ -1186,7 +1262,7 @@ function renderLayers(card, job) {
         ${swatch}
         <span class="layer-label">${escapeHtml(displayLabel)}${
           penName ? `<span class="layer-pen">${escapeHtml(penName)}</span>` : ""
-        }</span>
+        }</span><small>(${layer.pathCount} paths)</small>
       </label>`;
     ul.appendChild(li);
   }
@@ -1459,11 +1535,15 @@ function applyTopControls() {
   const s = serverState;
   const active = s.active_id ? s.queue.find((j) => j.job_id === s.active_id) : null;
   const status = active ? active.status : "idle";
+  document.body.classList.toggle("has-active-plot", !!active);
 
   plotBtn.hidden = !!active || s.awaiting_next_job || !s.queue.some((j) => j.status === "queued");
   pauseBtn.hidden = !active || status !== "plotting";
   pausePenUpBtn.hidden = !active || status !== "plotting";
   const penUpPending = !!s.pause_at_pen_up_pending;
+  const pauseOptions = pausePenUpBtn.closest("details");
+  pauseOptions.hidden = pausePenUpBtn.hidden;
+  if (pauseOptions.hidden || penUpPending) pauseOptions.open = false;
   pausePenUpBtn.textContent = penUpPending ? t("controls.pausing_pen_up") : t("controls.pause_pen_up");
   pausePenUpBtn.disabled = penUpPending;
   resumeBtn.hidden = !active || status !== "paused";
@@ -1530,6 +1610,7 @@ function startSharedElapsed(startedAt, estTotal) {
     const secs = Math.max(0, Math.floor(Date.now() / 1000 - startedAt));
     const pct = estTotal > 0 ? Math.min(100, (secs / estTotal) * 100) : 0;
     fill.style.width = `${pct}%`;
+    queueProgress.querySelector(".progress-percent").textContent = `${Math.round(pct)}%`;
     const remaining = Math.max(0, estTotal - secs);
     timeEl.textContent = t("progress.remaining", { time: formatDuration(Math.round(remaining)) });
   };
@@ -1697,6 +1778,23 @@ const settingsOptimizeTolerance = $("settings-optimize-tolerance");
 const settingsDisplayUnit = $("settings-display-unit");
 const settingsLanguage = $("settings-language");
 settingsBtn.addEventListener("click", openSettings);
+function showDeskView(view) {
+  document.body.classList.toggle("view-queue", view === "queue");
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => {
+    cardEls.forEach((card, id) => {
+      const job = serverState.queue.find((item) => item.job_id === id);
+      if (job) updatePreviewTransform(card, job);
+    });
+    if (view !== "queue") renderFeaturedJob();
+  });
+}
+document.querySelectorAll("[data-desk-nav]").forEach((button) => button.addEventListener("click", () => {
+  const view = button.dataset.deskNav;
+  if (view === "settings") { openSettings(); return; }
+  closeSettings(true);
+  showDeskView(view);
+}));
 // Closing without saving reverts a live language preview to the saved language.
 function closeSettings(revertLang) {
   settingsModal.hidden = true;
@@ -1767,6 +1865,7 @@ async function loadAppSettings() {
 }
 
 async function openSettings() {
+  window.scrollTo(0, 0);
   try {
     const res = await fetch("/settings");
     const data = await res.json();
@@ -1794,7 +1893,7 @@ async function openSettings() {
       if (s && n) { s.value = n.value; updateSliderProgress(s); }
     }
   } catch (e) {}
-  refreshThemedSelects();
+
   settingsModal.hidden = false;
 }
 
@@ -1860,9 +1959,8 @@ function resetSettingsDisplay() {
 }
 
 function applySettingsOptimizeEnabledStyle() {
-  const optsBody = settingsOptimize?.closest(".card-section-body");
-  const opts = optsBody?.querySelector(".optimize-options");
-  if (opts) opts.classList.toggle("disabled", !settingsOptimize.checked);
+  const opts = settingsModal.querySelector("[data-section=optimize] .optimize-options");
+  opts.classList.toggle("inactive", !settingsOptimize.checked);
 }
 
 function syncSettingsOptimizeMaster() {
@@ -1870,7 +1968,7 @@ function syncSettingsOptimizeMaster() {
              || settingsOptimizeLinesimplify.checked
              || settingsOptimizeLinesort.checked
              || settingsOptimizeReloop.checked;
-  if (!anyOn && settingsOptimize.checked) settingsOptimize.checked = false;
+  settingsOptimize.checked = anyOn;
   applySettingsOptimizeEnabledStyle();
 }
 
@@ -2099,6 +2197,12 @@ function applyPenCursor() {
 function connectWs() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(`${proto}//${location.host}/ws/state`);
+  function setConnection(online) {
+    document.body.classList.toggle("online", online);
+    document.querySelector(".machine-label").textContent = online ? "Plotter connected" : "Disconnected";
+    document.querySelector(".featured-heading h2").textContent = online ? "Plotter online" : "Plotter offline";
+  }
+  ws.onopen = () => setConnection(true);
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.type === "state") {
@@ -2115,129 +2219,12 @@ function connectWs() {
       renderPlotTrace();
     }
   };
-  ws.onclose = () => setTimeout(connectWs, 2000);
+  ws.onclose = () => { setConnection(false); setTimeout(connectWs, 2000); };
 }
 connectWs();
 loadAppSettings();
 loadAppVersion();
 loadUpdateStatus();
-
-// Keep the original select as the form control while drawing its menu in the app theme.
-let openSelectMenu = null;
-
-function closeSelectMenu() {
-  if (!openSelectMenu) return;
-  openSelectMenu.button.setAttribute('aria-expanded', 'false');
-  openSelectMenu.menu.remove();
-  openSelectMenu = null;
-}
-
-function refreshThemedSelects() {
-  document.querySelectorAll('select[data-themed-select]').forEach((select) => {
-    const button = select.parentElement.querySelector('.themed-select-button');
-    if (!button) return;
-    const value = select.selectedOptions[0]?.textContent.trim() || '';
-    const label = select.labels?.[0]?.querySelector('.field-label')?.textContent.trim();
-    button.textContent = value;
-    button.setAttribute('aria-label', label ? `${label}: ${value}` : value);
-    button.disabled = select.disabled;
-  });
-}
-
-function themeSelect(select) {
-  if (select.dataset.themedSelect) return;
-  select.dataset.themedSelect = 'true';
-  const wrapper = document.createElement('div');
-  wrapper.className = 'themed-select';
-  select.before(wrapper);
-  wrapper.appendChild(select);
-  select.classList.add('visually-hidden');
-  select.tabIndex = -1;
-  select.setAttribute('aria-hidden', 'true');
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'themed-select-button';
-  button.setAttribute('aria-haspopup', 'listbox');
-  button.setAttribute('aria-expanded', 'false');
-  wrapper.appendChild(button);
-  select.addEventListener('change', refreshThemedSelects);
-  button.addEventListener('click', () => {
-    if (openSelectMenu?.button === button) { closeSelectMenu(); return; }
-    closeSelectMenu();
-    const menu = document.createElement('div');
-    menu.className = 'themed-select-menu';
-    menu.setAttribute('role', 'listbox');
-    menu.setAttribute('aria-label', button.getAttribute('aria-label'));
-    const addOption = (option) => {
-      if (option.hidden) return;
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'themed-select-option';
-      item.setAttribute('role', 'option');
-      item.setAttribute('aria-selected', String(option.selected));
-      item.disabled = option.disabled || option.parentElement.disabled;
-      item.textContent = option.textContent;
-      item.addEventListener('click', () => {
-        select.value = option.value;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        closeSelectMenu();
-        button.focus();
-      });
-      menu.appendChild(item);
-    };
-    Array.from(select.children).forEach((child) => {
-      if (child.tagName === 'OPTGROUP') {
-        const heading = document.createElement('div');
-        heading.className = 'themed-select-group';
-        heading.textContent = child.label;
-        menu.appendChild(heading);
-        Array.from(child.children).forEach(addOption);
-      } else if (child.tagName === 'OPTION') addOption(child);
-    });
-    document.body.appendChild(menu);
-    const rect = button.getBoundingClientRect();
-    const maxHeight = Math.min(300, window.innerHeight - 24);
-    const below = window.innerHeight - rect.bottom;
-    menu.style.width = `${rect.width}px`;
-    menu.style.left = `${rect.left}px`;
-    menu.style.maxHeight = `${maxHeight}px`;
-    menu.style.top = below >= Math.min(menu.scrollHeight, maxHeight)
-      ? `${rect.bottom + 4}px` : `${Math.max(8, rect.top - Math.min(menu.scrollHeight, maxHeight) - 4)}px`;
-    button.setAttribute('aria-expanded', 'true');
-    openSelectMenu = { button, menu };
-    const selected = menu.querySelector('[aria-selected="true"]:not(:disabled)');
-    (selected || menu.querySelector('[role="option"]:not(:disabled)'))?.focus();
-  });
-  refreshThemedSelects();
-}
-
-document.querySelectorAll('select').forEach(themeSelect);
-new MutationObserver((changes) => changes.forEach((change) => change.addedNodes.forEach((node) => {
-  if (node.nodeType !== Node.ELEMENT_NODE) return;
-  if (node.matches('select')) themeSelect(node);
-  node.querySelectorAll('select').forEach(themeSelect);
-}))).observe(document.body, { childList: true, subtree: true });
-document.addEventListener('click', (event) => {
-  if (openSelectMenu && !openSelectMenu.menu.contains(event.target) && event.target !== openSelectMenu.button) closeSelectMenu();
-  requestAnimationFrame(refreshThemedSelects);
-});
-document.addEventListener('keydown', (event) => {
-  if (!openSelectMenu) return;
-  if (event.key === 'Escape') { const button = openSelectMenu.button; closeSelectMenu(); button.focus(); }
-  else if (event.key === 'Tab') closeSelectMenu();
-  else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-    event.preventDefault();
-    const items = Array.from(openSelectMenu.menu.querySelectorAll('[role="option"]:not(:disabled)'));
-    const index = items.indexOf(document.activeElement);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-      : Math.max(0, Math.min(items.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
-    items[next]?.focus();
-  }
-});
-window.addEventListener('resize', closeSelectMenu);
-document.addEventListener('scroll', (event) => {
-  if (openSelectMenu && !openSelectMenu.menu.contains(event.target)) closeSelectMenu();
-}, true);
 
 async function loadAppVersion() {
   try {
@@ -2477,3 +2464,23 @@ window.addEventListener("resize", () => {
   });
   renderFeaturedJob();
 });
+
+
+// The reference strip is an interactive specimen, independent of machine settings.
+const samples = document.querySelector(".component-strip");
+function updateSampleLevel() {
+  const range = samples.elements.level;
+  const value = range.value + "%";
+  samples.querySelector("output").value = value;
+  samples.querySelector(".sample-badge").textContent = value + " complete";
+  range.style.setProperty("--progress", value);
+}
+samples.addEventListener("input", updateSampleLevel);
+samples.addEventListener("reset", () => requestAnimationFrame(updateSampleLevel));
+samples.addEventListener("submit", (event) => {
+  event.preventDefault();
+  samples.elements.level.defaultValue = samples.elements.level.value;
+  samples.elements.option.defaultChecked = samples.elements.option.checked;
+  for (const option of samples.elements.paper.options) option.defaultSelected = option.selected;
+});
+updateSampleLevel();

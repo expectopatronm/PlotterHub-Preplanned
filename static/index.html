@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-ui8" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk9" />
 </head>
 <body>
   <header class="site-header">
@@ -12,11 +12,13 @@
       <h1>PLOTTER HUB</h1>
       <span class="version" id="app-version"></span>
     </div>
+    <div class="workspace-mast">/ &nbsp; CONTROL DESK &nbsp; /</div><span class="mast-year">2026</span>
     <div class="header-right">
       <span class="connection-mark" aria-hidden="true"></span>
-      <span class="machine-label">CONNECTED / RASPBERRY PI</span>
+      <span class="machine-label">Connecting</span>
       <div id="status" class="status idle" data-i18n="status.idle">Idle</div>
       <span class="header-divider" aria-hidden="true"></span>
+      <span class="desk-header-title">Control Desk</span>
       <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings" data-i18n-title="a11y.settings" data-i18n-aria-label="a11y.settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
@@ -24,12 +26,7 @@
         </svg>
         <span data-i18n="settings.title">Settings</span>
       </button>
-      <button id="shutdown-btn" class="icon-btn" title="Shut down Raspberry Pi" aria-label="Shut down Raspberry Pi" data-i18n-title="a11y.shutdown" data-i18n-aria-label="a11y.shutdown">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-          <line x1="12" y1="2" x2="12" y2="12"></line>
-        </svg>
-      </button>
+
     </div>
   </header>
 
@@ -82,6 +79,17 @@
   </div>
 
   <div id="settings-modal" class="modal" hidden>
+    <aside class="desk-sidebar">
+      <h2>APP<br>SETTINGS</h2>
+      <nav aria-label="Control desk">
+        <button type="button" data-desk-nav="home"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="13" y="2" width="7" height="7" rx="1"/><rect x="2" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg> PLOTTER ONLINE</button>
+        <button type="button" data-desk-nav="queue"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h18M2 11h18M2 17h18"/><circle cx="7" cy="5" r="1.7"/><circle cx="15" cy="11" r="1.7"/><circle cx="8" cy="17" r="1.7"/></svg> QUEUE</button>
+        <button type="button" class="selected" data-desk-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg> SETTINGS <span>→</span></button>
+      </nav>
+    </aside>
     <div class="modal-card scrollable">
       <h2 data-i18n="settings.title">Settings</h2>
       <div class="modal-body">
@@ -144,7 +152,7 @@
 
       <section class="card-section" data-section="plotter-speed">
         <header class="card-section-head">
-          <span class="card-section-title" data-i18n="settings.speed.title">Plotter Speed</span>
+          <span class="card-section-title" data-i18n="desk.default_speeds">Default Speeds</span>
           <button class="icon-btn card-section-reset" data-reset="settings-speed" title="Restore defaults" aria-label="Restore default plotter speed" data-i18n-title="a11y.restore_defaults" data-i18n-aria-label="a11y.restore_default_speed">↺</button>
           <span class="card-section-caret" aria-hidden="true">▼</span>
         </header>
@@ -165,13 +173,7 @@
                 <input type="number" id="settings-speed-penup" min="1" max="110" step="1" value="75" />
               </div>
             </label>
-            <label class="field slider">
-              <span class="field-label" data-i18n="speed.accel_label">Acceleration (1–100)</span>
-              <div class="slider-row">
-                <input type="range" id="settings-accel-slider" min="1" max="100" step="1" value="75" />
-                <input type="number" id="settings-accel" min="1" max="100" step="1" value="75" />
-              </div>
-            </label>
+
           </div>
         </div>
       </section>
@@ -184,10 +186,7 @@
         </header>
         <div class="card-section-body">
           <p class="muted" data-i18n="settings.defaults_note">Defaults for new jobs. Per-job settings will override these defaults.</p>
-          <label class="inline-check">
-            <input type="checkbox" id="settings-optimize" />
-            <span data-i18n="optimize.enable">Optimize SVG before plotting</span>
-          </label>
+
           <div class="optimize-options">
             <label class="inline-check">
               <input type="checkbox" id="settings-optimize-linemerge" />
@@ -201,18 +200,31 @@
               <input type="checkbox" id="settings-optimize-linesort" />
               <span data-i18n="optimize.linesort">Reorder for less travel (linesort)</span>
             </label>
-            <label class="inline-check">
-              <input type="checkbox" id="settings-optimize-reloop" />
-              <span data-i18n="optimize.reloop">Randomize closed-path start (reloop)</span>
-            </label>
-            <label class="field">
-              <span class="field-label" data-i18n="optimize.tolerance_label">Tolerance (mm) — used by linemerge + linesimplify</span>
-              <input type="number" id="settings-optimize-tolerance" min="0.01" max="10" step="0.01" value="0.10" />
-            </label>
+
+
           </div>
         </div>
       </section>
 
+      <details class="advanced-settings"><summary>Advanced settings</summary><section class="card-section"><div class="card-section-body"><details class="extra"><summary>Acceleration</summary><label class="field slider">
+              <span class="field-label" data-i18n="speed.accel_label">Acceleration (1–100)</span>
+              <div class="slider-row">
+                <input type="range" id="settings-accel-slider" min="1" max="100" step="1" value="75" />
+                <input type="number" id="settings-accel" min="1" max="100" step="1" value="75" />
+              </div>
+            </label></details>
+<label class="inline-check">
+            <input type="checkbox" id="settings-optimize" />
+            <span data-i18n="optimize.enable">Optimize SVG before plotting</span>
+          </label>
+<label class="inline-check">
+              <input type="checkbox" id="settings-optimize-reloop" />
+              <span data-i18n="optimize.reloop">Randomize closed-path start (reloop)</span>
+            </label>
+<label class="field">
+              <span class="field-label" data-i18n="optimize.tolerance_label">Tolerance (mm) — used by linemerge + linesimplify</span>
+              <input type="number" id="settings-optimize-tolerance" min="0.01" max="10" step="0.01" value="0.10" />
+            </label></div></section>
       <section class="card-section" data-section="job-options">
         <header class="card-section-head">
           <span class="card-section-title" data-i18n="settings.job_options.title">Job Options</span>
@@ -264,13 +276,19 @@
           <div class="settings-update-row">
             <span class="muted"><span data-i18n="settings.updates.version_label">Version</span> <span id="settings-current-version"></span></span>
           </div>
-          <div class="settings-update-actions">
+          <div class="settings-update-actions">      <button id="shutdown-btn" class="icon-btn" title="Shut down Raspberry Pi" aria-label="Shut down Raspberry Pi" data-i18n-title="a11y.shutdown" data-i18n-aria-label="a11y.shutdown">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+          <line x1="12" y1="2" x2="12" y2="12"></line>
+        </svg>
+       Shut down Pi</button>
             <button id="settings-check-update" class="neutral" type="button" data-i18n="settings.updates.check_now">Check now</button>
             <button id="settings-update-now" class="primary" type="button" hidden data-i18n="update.update_now">Update now</button>
           </div>
         </div>
       </section>
 
+      </details>
       </div>
       <div class="actions">
         <button id="settings-cancel" class="neutral" data-i18n="common.cancel">Cancel</button>
@@ -278,23 +296,21 @@
       </div>
       <div id="settings-message" class="muted"></div>
     </div>
+    <form class="component-strip" aria-label="Component samples">
+      <h2>Component<br>strip</h2>
+      <label>Primary button<button class="sample-save" type="submit">Save　→</button></label>
+      <label>Secondary button<button type="reset">Cancel</button></label>
+      <label>Checkbox<span><input name="option" type="checkbox" checked> Option</span></label>
+      <label>Slider<span class="slider-row"><input name="level" type="range" value="62"><output>62%</output></span></label>
+      <label>Select<select name="paper"><option>A3 (297 × 420 mm)</option><option>A4 (210 × 297 mm)</option></select></label>
+      <div>Status badge<span class="sample-badge">62% complete</span></div>
+    </form>
   </div>
 
   <main class="control-page">
     <div class="studio-frame">
-      <section class="featured-panel" aria-label="Selected plot preview">
-        <div id="featured-preview" class="featured-preview">
-          <div class="featured-empty">Drop an SVG to begin</div>
-        </div>
-        <div class="featured-metrics">
-          <div><span>Pen down</span><strong id="featured-pendown">—</strong></div>
-          <div><span>Pen lifts</span><strong id="featured-lifts">—</strong></div>
-          <div><span>Speed</span><strong id="featured-speed">—</strong></div>
-          <div><span>Acceleration</span><strong id="featured-acceleration">—</strong></div>
-        </div>
-      </section>
-
-      <aside class="command-column">
+      <div class="upload-column">
+        <h2 class="desk-slogan">MAKE LINES.<br>NOT NOISE.</h2>
     <section id="upload-section" class="control-panel upload-panel">
       <div class="panel-heading">
         <span class="panel-kicker">New drawing</span>
@@ -304,36 +320,49 @@
         <svg class="drop-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M24 31V7M15 16l9-9 9 9M8 29v11h32V29" />
         </svg>
-        <span>Drop SVG</span>
+        <span>Drop SVG to begin</span><small>Or click to browse</small>
       </label>
       <input type="file" id="file-input" accept=".svg,image/svg+xml" multiple class="visually-hidden" />
       <div class="planning-controls" aria-label="Planning location">
+        <strong>Plan location</strong><label><input type="radio" name="planning-mode" value="local" /> Plan locally</label>
         <label><input type="radio" name="planning-mode" value="pi" checked /> Plan on Pi</label>
-        <label><input type="radio" name="planning-mode" value="local" /> Plan locally</label>
         <input id="planner-token" type="password" placeholder="Local planner token" autocomplete="off" hidden />
         <span id="planner-hint" class="muted" hidden>Run <code>.\tools\start_planner.ps1</code> on this laptop, then paste its token.</span>
       </div>
       <div id="upload-error" class="error" hidden></div>
     </section>
+      </div>
+      <section class="featured-panel" aria-label="Selected plot preview">
+        <header class="featured-heading"><h2>Plotter online</h2><span>Surface &nbsp; <b id="surface-name">—</b></span></header>
+        <div id="featured-preview" class="featured-preview">
+          <img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing" />
+        </div>
+      </section>
+
+      <aside class="command-column">
+
 
     <div class="command-queue-heading">
       <span>QUEUE</span>
       <strong id="queue-count">0</strong>
     </div>
+    <button type="button" class="open-queue" data-desk-nav="queue">UP NEXT</button>
+    <div id="queue-overview" class="queue-overview"></div>
 
-    <section id="queue-controls" class="control-panel machine-panel" hidden>
+      </aside>
+    <section id="queue-controls" class="control-panel machine-panel">
       <div class="active-summary">
-        <span id="active-summary-status" class="active-summary-status">Queued</span>
-        <strong id="active-summary-title">READY TO PLOT</strong>
+        <span id="active-summary-status" class="active-summary-status" hidden>Queued</span>
+        <strong id="active-summary-title">No active job</strong>
         <span id="active-summary-file"></span>
       </div>
       <div class="panel-heading">
         <span class="panel-kicker">Machine control</span>
       </div>
       <div class="actions">
-        <button id="plot-btn" class="primary" data-i18n="controls.plot">Plot</button>
+        <button id="plot-btn" hidden class="primary" data-i18n="controls.plot">Plot</button>
         <button id="pause-btn" class="secondary" hidden data-i18n="controls.pause">Pause</button>
-        <button id="pause-pen-up-btn" class="secondary" hidden title="Pause at the next pen lift to avoid leaving a dot mid-stroke (useful for pump-action pens)." data-i18n="controls.pause_pen_up" data-i18n-title="controls.pause_pen_up_title">Pause at Pen Lift</button>
+        <details class="pause-options" hidden><summary aria-label="More pause options" title="More pause options">⌄</summary><button id="pause-pen-up-btn" class="secondary" hidden title="Pause at the next pen lift to avoid leaving a dot mid-stroke (useful for pump-action pens)." data-i18n="controls.pause_pen_up" data-i18n-title="controls.pause_pen_up_title">Pause at Pen Lift</button></details>
         <button id="resume-btn" class="primary" hidden data-i18n="controls.resume">Resume</button>
         <button id="continue-btn" class="primary" hidden data-i18n="controls.continue">Continue</button>
         <button id="calibrate-btn" class="secondary" hidden data-i18n="controls.calibrate">Plot Calibration Layer</button>
@@ -341,56 +370,77 @@
       </div>
       <div id="queue-progress" hidden>
         <div class="progress-bar"><div class="progress-fill"></div></div>
+        <span class="progress-percent"></span>
         <div class="progress-time"></div>
       </div>
       <div id="top-message" class="muted"></div>
     </section>
-      </aside>
+
     </div>
 
     <section id="queue-section" class="job-settings">
+      <aside class="desk-sidebar">
+        <h2>PLOT<br>QUEUE</h2>
+        <nav aria-label="Control desk">
+          <button type="button" data-desk-nav="home"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="13" y="2" width="7" height="7" rx="1"/><rect x="2" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg> PLOTTER ONLINE</button>
+          <button type="button" class="selected" data-desk-nav="queue"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h18M2 11h18M2 17h18"/><circle cx="7" cy="5" r="1.7"/><circle cx="15" cy="11" r="1.7"/><circle cx="8" cy="17" r="1.7"/></svg> QUEUE <span>→</span></button>
+          <button type="button" data-desk-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg> SETTINGS</button>
+        </nav>
+      </aside>
+      <div class="job-workspace">
       <div class="job-settings-heading">
-        <div><span class="panel-kicker">Queue and job setup</span><h2>PLOT SETTINGS</h2></div>
-        <span class="queue-note">Layers, page, speed and transform</span>
+        <h2>QUEUE — JOB SETUP</h2>
+        <select id="job-picker" aria-label="Select queue job" hidden></select>
+        <button type="button" class="neutral" data-desk-nav="home">← &nbsp; BACK TO QUEUE</button>
       </div>
       <div id="queue-list"></div>
-      <div id="queue-empty" class="muted empty-hint" data-i18n="queue.empty">Drop an SVG to get started.</div>
+      <div id="queue-empty" class="empty-hint"><span data-i18n="queue.empty">Drop an SVG to get started.</span> <button type="button" class="add-queue-file">Add to queue</button></div>
+      </div>
     </section>
   </main>
 
+  <datalist id="margin-presets"><option value="0">0 mm</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="15">15 mm</option><option value="20">20 mm</option><option value="25">25 mm</option></datalist>
+  <datalist id="rotation-presets"><option value="0">0°</option><option value="45">45°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></datalist>
   <!-- Card template for one queue job -->
   <template id="job-card-template">
     <article class="job-card">
-      <header class="job-card-head">
-        <div class="job-summary">
-          <span class="job-filename"></span>
-          <span class="job-sub muted"></span>
-        </div>
-        <div class="job-status-pill status"></div>
-        <div class="job-actions">
-          <button class="icon-btn job-move-up" title="Move up" data-i18n-title="a11y.move_up">↑</button>
-          <button class="icon-btn job-move-down" title="Move down" data-i18n-title="a11y.move_down">↓</button>
-          <button class="icon-btn job-requeue" title="Plot again" hidden data-i18n-title="a11y.plot_again">↻</button>
-          <button class="icon-btn job-delete" title="Remove" data-i18n-title="a11y.remove">✕</button>
-          <span class="card-section-caret" aria-hidden="true">▼</span>
-        </div>
-      </header>
       <div class="job-error" hidden></div>
       <div class="job-body" hidden>
         <div class="columns">
           <div class="col-preview">
+            <div class="preview-title">SVG Preview <span class="preview-caption"><small class="path-count"></small><span class="svg-dims"></span></span></div>
             <div class="svg-preview"></div>
             <div class="preview-meta muted">
-              <span class="svg-dims"></span>
+
               <span class="preview-paper-name"></span>
             </div>
-            <div class="plot-info" hidden>
+            <div class="preview-tools"><button type="button" data-zoom="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5M7 10h6"/></svg></button><button type="button" data-zoom="in" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg></button><button type="button" data-zoom="fit" aria-label="Fit preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button type="button" data-zoom="reset" aria-label="Reset preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a8 8 0 1 0 2 7M18 3v5h-5"/></svg></button></div>
+            <details class="plot-statistics"><summary>Plot details</summary><div class="plot-info" hidden>
               <div><span data-i18n="plotinfo.est_time">Estimated time</span><strong class="est-time">—</strong></div>
               <div><span data-i18n="plotinfo.pendown_dist">Pen-down distance</span><strong class="pendown-dist">—</strong></div>
               <div><span data-i18n="plotinfo.total_dist">Total distance</span><strong class="total-dist">—</strong></div>
               <div><span data-i18n="plotinfo.pen_lifts">Pen lifts</span><strong class="pen-lifts">—</strong></div>
-            </div>
-            <section class="card-section collapsed" data-section="parameters">
+            </div></details>
+
+          </div>
+          <div class="col-form">
+            <section class="card-section" data-section="layers">
+              <header class="card-section-head">
+                <span class="card-section-title" data-i18n="card.layers">Layers</span>
+                <span class="card-section-caret" aria-hidden="true">▼</span>
+              </header>
+              <div class="card-section-body">
+                <ul class="layers"></ul>
+                <div class="stages-wrap" hidden>
+                  <h3 class="subsection-title" data-i18n="card.stages">Stages</h3>
+                  <ol class="stages"></ol>
+                </div>
+              </div>
+            </section>
+            <section class="card-section" data-section="parameters">
               <header class="card-section-head">
                 <span class="card-section-title" data-i18n="settings.speed.title">Plotter Speed</span>
                 <button class="icon-btn card-section-reset" data-reset="parameters" title="Restore defaults" aria-label="Restore parameter defaults" data-i18n-title="a11y.restore_defaults" data-i18n-aria-label="a11y.restore_parameter_defaults">↺</button>
@@ -412,28 +462,13 @@
                       <input type="number" class="speed-penup" value="75" min="1" max="110" step="1" />
                     </div>
                   </label>
-                  <label class="field slider">
+                  <details class="extra"><summary>Acceleration</summary><label class="field slider">
                     <span class="field-label" data-i18n="speed.accel_label">Acceleration (1–100)</span>
                     <div class="slider-row">
                       <input type="range" class="accel-slider" min="1" max="100" step="1" value="75" />
                       <input type="number" class="accel" value="75" min="1" max="100" step="1" />
                     </div>
-                  </label>
-                </div>
-              </div>
-            </section>
-          </div>
-          <div class="col-form">
-            <section class="card-section" data-section="layers">
-              <header class="card-section-head">
-                <span class="card-section-title" data-i18n="card.layers">Layers</span>
-                <span class="card-section-caret" aria-hidden="true">▼</span>
-              </header>
-              <div class="card-section-body">
-                <ul class="layers"></ul>
-                <div class="stages-wrap" hidden>
-                  <h3 class="subsection-title" data-i18n="card.stages">Stages</h3>
-                  <ol class="stages"></ol>
+                  </label></details>
                 </div>
               </div>
             </section>
@@ -498,7 +533,7 @@
                 </div>
               </div>
             </section>
-            <section class="card-section collapsed" data-section="margins">
+            <section class="card-section" data-section="margins">
               <header class="card-section-head">
                 <span class="card-section-title" data-i18n="card.margins">Page Margins</span>
                 <button class="icon-btn card-section-reset" data-reset="margins" title="Reset margins" aria-label="Reset margins" data-i18n-title="a11y.reset_margins" data-i18n-aria-label="a11y.reset_margins">↺</button>
@@ -506,14 +541,14 @@
               </header>
               <div class="card-section-body">
                 <div class="margin-grid">
-                  <label><input type="number" class="margin-top" step="0.5" min="0" value="0" /><span data-i18n="card.margin_top">Top (mm)</span></label>
-                  <label><input type="number" class="margin-bottom" step="0.5" min="0" value="0" /><span data-i18n="card.margin_bottom">Bottom (mm)</span></label>
-                  <label><input type="number" class="margin-left" step="0.5" min="0" value="0" /><span data-i18n="card.margin_left">Left (mm)</span></label>
-                  <label><input type="number" class="margin-right" step="0.5" min="0" value="0" /><span data-i18n="card.margin_right">Right (mm)</span></label>
+                  <label><input type="number" list="margin-presets" class="margin-top" step="0.5" min="0" value="0" /><span data-i18n="card.margin_top">Top (mm)</span></label>
+                  <label><input type="number" list="margin-presets" class="margin-bottom" step="0.5" min="0" value="0" /><span data-i18n="card.margin_bottom">Bottom (mm)</span></label>
+                  <label><input type="number" list="margin-presets" class="margin-left" step="0.5" min="0" value="0" /><span data-i18n="card.margin_left">Left (mm)</span></label>
+                  <label><input type="number" list="margin-presets" class="margin-right" step="0.5" min="0" value="0" /><span data-i18n="card.margin_right">Right (mm)</span></label>
                 </div>
               </div>
             </section>
-            <section class="card-section collapsed" data-section="transform">
+            <section class="card-section" data-section="transform">
               <header class="card-section-head">
                 <span class="card-section-title" data-i18n="card.transform">Transform</span>
                 <button class="icon-btn card-section-reset" data-reset="transform" title="Reset transform" aria-label="Reset transform" data-i18n-title="a11y.reset_transform" data-i18n-aria-label="a11y.reset_transform">↺</button>
@@ -532,7 +567,7 @@
                     <span data-i18n="card.rotation">Rotation (°)</span>
                     <div class="slider-row">
                       <input type="range" class="transform-rotation-slider" step="1" min="0" max="360" value="0" />
-                      <input type="number" class="transform-rotation" step="1" min="0" max="360" value="0" />
+                      <input type="number" list="rotation-presets" class="transform-rotation" step="1" min="0" max="360" value="0" />
                     </div>
                   </label>
                   <label>
@@ -552,17 +587,14 @@
                 </div>
               </div>
             </section>
-            <section class="card-section collapsed" data-section="optimize">
+            <section class="card-section" data-section="optimize">
               <header class="card-section-head">
                 <span class="card-section-title" data-i18n="card.optimize_title">Optimization (vpype)</span>
                 <button class="icon-btn card-section-reset" data-reset="optimize" title="Restore optimization defaults" aria-label="Restore optimization defaults" data-i18n-title="a11y.restore_optimize" data-i18n-aria-label="a11y.restore_optimize">↺</button>
                 <span class="card-section-caret" aria-hidden="true">▼</span>
               </header>
               <div class="card-section-body">
-                <label class="inline-check">
-                  <input type="checkbox" class="optimize" />
-                  <span data-i18n="optimize.enable">Optimize SVG before plotting</span>
-                </label>
+
                 <div class="optimize-options">
                   <label class="inline-check">
                     <input type="checkbox" class="optimize-linemerge" />
@@ -576,14 +608,17 @@
                     <input type="checkbox" class="optimize-linesort" />
                     <span data-i18n="optimize.linesort">Reorder for less travel (linesort)</span>
                   </label>
-                  <label class="inline-check">
+                  <details class="extra"><summary>More options</summary><label class="inline-check">
+                  <input type="checkbox" class="optimize" />
+                  <span data-i18n="optimize.enable">Optimize SVG before plotting</span>
+                </label><label class="inline-check">
                     <input type="checkbox" class="optimize-reloop" />
                     <span data-i18n="optimize.reloop">Randomize closed-path start (reloop)</span>
                   </label>
                   <label class="field">
                     <span class="field-label" data-i18n="optimize.tolerance_label">Tolerance (mm) — used by linemerge + linesimplify</span>
                     <input type="number" class="optimize-tolerance" min="0.01" max="10" step="0.01" value="0.10" />
-                  </label>
+                  </label></details>
                 </div>
               </div>
             </section>
@@ -609,9 +644,27 @@
                 </label>
               </div>
             </section>
+            <div class="job-footer actions"><button type="button" class="close-job">Close</button><button type="button" class="add-queue-file primary">Add to queue</button></div>
           </div>
         </div>
       </div>
+      <details class="job-management">
+        <summary>Manage job</summary>
+        <header class="job-card-head">
+        <div class="job-summary">
+          <span class="job-filename"></span>
+          <span class="job-sub muted"></span>
+        </div>
+        <div class="job-status-pill status"></div>
+        <div class="job-actions">
+          <button class="icon-btn job-move-up" title="Move up" data-i18n-title="a11y.move_up">↑</button>
+          <button class="icon-btn job-move-down" title="Move down" data-i18n-title="a11y.move_down">↓</button>
+          <button class="icon-btn job-requeue" title="Plot again" hidden data-i18n-title="a11y.plot_again">↻</button>
+          <button class="icon-btn job-delete" title="Remove" data-i18n-title="a11y.remove">✕</button>
+          <span class="card-section-caret" aria-hidden="true">▼</span>
+        </div>
+      </header>
+      </details>
     </article>
   </template>
 
@@ -621,7 +674,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-    s.src = "/static/app.js?v=__ASSET_VERSION__-ui7";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk9";
       document.body.appendChild(s);
     });
   </script>
