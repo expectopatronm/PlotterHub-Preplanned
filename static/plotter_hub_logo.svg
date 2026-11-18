@@ -1,14 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" overflow="hidden" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 180" role="img" aria-labelledby="title">
   <title id="title">Plotter Hub</title>
-  <defs>
-    <path id="ribbon" d="M-45 65 C65 5 165 65 125 155 C95 215 0 245 100 340" />
-    <clipPath id="bounds"><rect width="900" height="220" rx="24" /></clipPath>
-  </defs>
-  <g clip-path="url(#bounds)">
-  <rect width="900" height="220" rx="24" fill="#eb705b" />
-  <use href="#ribbon" fill="none" stroke="#100e0c" stroke-width="83" stroke-linecap="round" />
-  <use href="#ribbon" fill="none" stroke="#f7b9ad" stroke-width="79" stroke-linecap="round" />
-  <text fill="#df624d" font-family="Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="1" dy="9"><textPath href="#ribbon" startOffset="15%">PLOTTER HUB</textPath></text>
-  <text x="200" y="145" fill="#100e0c" font-family="Arial Black, Arial, sans-serif" font-size="84" font-weight="900" letter-spacing="-5">PLOTTER HUB</text>
-  </g>
+  <rect width="900" height="180" rx="22" fill="#eb705b" />
+  <text x="45" y="118" fill="#100e0c" font-family="Arial, Helvetica, sans-serif" font-size="82" font-weight="900" letter-spacing="-4">PLOTTER HUB</text>
+  <path d="M640 90 H850" fill="none" stroke="#100e0c" stroke-width="4" />
 </svg>

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/plotter_hub_logo.svg" alt="Plotter Hub ribbon logo" width="660">
+  <img src="static/plotter_hub_logo.svg" alt="Plotter Hub" width="660">
 </p>
 
 A self-hosted plot server for the iDraw H SE A3 and AxiDraw-class pen plotters. Submit SVGs over the network and the Pi drives the plotter locally via the official AxiDraw Python API, so your workstation doesn't need to stay connected for the duration of the plot.
@@ -10,7 +10,11 @@ Open `http://plotterhub.local` (or whatever your Pi's hostname is) and you get a
 
 The dashboard brings the drawing preview, queue, planning location, and machine controls together. Drop one or more SVG files onto the upload area, choose whether to plan on the Pi or locally, then expand a queued job to configure its layers, page, speed, transforms, and optimization.
 
-![Plotter Hub dashboard with an empty drawing preview and queue](docs/images/dashboard.jpg)
+![Plotter Hub dashboard showing a queued SVG and its drawing preview](docs/images/dashboard.jpg)
+
+Expand a queue item to review the drawing and adjust its available settings. Preplanned files retain the geometry supplied by the planner.
+
+![Expanded plot settings for a preplanned drawing](docs/images/job-setup.jpg)
 
 Settings provide the plotter model, display units, speed defaults, optimization, and job options. The same settings can be adjusted per job where supported.
 
