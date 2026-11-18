@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/plotter_hub_logo.svg" alt="Plotter Hub" width="360">
+  <img src="static/plotter_hub_logo.svg" alt="Plotter Hub ribbon logo" width="660">
 </p>
 
 A self-hosted plot server for the iDraw H SE A3 and AxiDraw-class pen plotters. Submit SVGs over the network and the Pi drives the plotter locally via the official AxiDraw Python API, so your workstation doesn't need to stay connected for the duration of the plot.
@@ -17,6 +17,10 @@ Settings provide the plotter model, display units, speed defaults, optimization,
 ![Plotter Hub settings showing display, plotter model, speed, and optimization controls](docs/images/settings.jpg)
 
 During a plot, the preview overlays the driver's completed pen-down path in coral. This follows commands sent to the plotter, so it can appear slightly ahead of the physical pen. The overlay is kept in memory and does not restore earlier progress after a server restart; hardware validation is still needed.
+
+![Simulated plot progress: completed paths change from black to coral](docs/images/plot-progress.gif)
+
+*Simulated progress animation; the illustration is not a recording of a physical plot.*
 
 ## Preplanned large-SVG workflow
 
