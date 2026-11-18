@@ -1,30 +1,30 @@
+# Plotter Hub
+
+A browser-based control desk for iDraw and AxiDraw pen plotters. Drop an SVG onto the desk, prepare the job, and let your Raspberry Pi drive the plotter over USB. Once the Pi has the job, you can disconnect your workstation.
+
+[![Plotter Hub control desk with a rosette in progress, three upcoming drawings, and pause and cancel controls](docs/images/dashboard.jpg)](docs/images/dashboard.jpg)
+
+[Install on a Raspberry Pi](#install) · [Plan large SVGs locally](#preplanning-large-svgs) · [HTTP API](API.md)
+
+## Using the control desk
+
+Open `http://plotterhub.local` or your Pi’s hostname. Choose **Plan on Pi** or **Plan locally**, then drop one or more SVGs onto the upload area. Select a drawing under **Up next** to open its setup page.
+
+| Job setup | App settings |
+| --- | --- |
+| [![Job setup with a fitted star drawing, layer checkboxes, paper orientation, and speed controls](docs/images/job-setup.jpg)](docs/images/job-setup.jpg) | [![Settings with language, units, plotter model, speed defaults, and optimization controls](docs/images/settings.jpg)](docs/images/settings.jpg) |
+| Select the layers to draw, set paper size and margins, and adjust speed, scale, rotation, and offsets. The preview fits the drawing. **Reset** shows the whole sheet. | Choose your plotter model, language, and units. Save speed and path-optimization defaults for new jobs. **Advanced settings** includes pen-change pauses and update controls. |
+
+### Follow the pen
+
+The center panel follows the active print. **Black** strokes show the planned path, **orange** shows completed pen-down travel, and the dot marks the position reported by the driver. Use **Pause** for an immediate pause request, or **Pause at Pen Lift** to finish the current stroke. After the job finishes, its trace stays visible while it remains in the queue.
+
 <p align="center">
-  <img src="static/plotter_hub_logo.svg" alt="Plotter Hub" width="660">
+  <img src="docs/images/plot-progress.gif" width="420" alt="The driver-reported pen cursor moves around a rosette as the planned black lines turn orange.">
+  <br><em>Control desk preview with simulated plotter telemetry.</em>
 </p>
 
-A self-hosted plot server for the iDraw H SE A3 and AxiDraw-class pen plotters. Submit SVGs over the network and the Pi drives the plotter locally via the official AxiDraw Python API, so your workstation doesn't need to stay connected for the duration of the plot.
-
-Open `http://plotterhub.local` (or whatever your Pi's hostname is) and you get a drag-and-drop UI with layer-by-layer plotting, pen-change pauses, paper-size presets, and a live pen-position cursor.
-
-## Interface
-
-The dashboard brings the drawing preview, queue, planning location, and machine controls together. Drop one or more SVG files onto the upload area, choose whether to plan on the Pi or locally, then expand a queued job to configure its layers, page, speed, transforms, and optimization.
-
-![Plotter Hub dashboard showing a queued SVG and its drawing preview](docs/images/dashboard.jpg)
-
-Expand a queue item to review the drawing and adjust its available settings. Preplanned files retain the geometry supplied by the planner.
-
-![Expanded plot settings for a preplanned drawing](docs/images/job-setup.jpg)
-
-Settings provide the plotter model, display units, speed defaults, optimization, and job options. The same settings can be adjusted per job where supported.
-
-![Plotter Hub settings showing display, plotter model, speed, and optimization controls](docs/images/settings.jpg)
-
-During a plot, the preview overlays the driver's completed pen-down path in coral. This follows commands sent to the plotter, so it can appear slightly ahead of the physical pen. The overlay is kept in memory and does not restore earlier progress after a server restart; hardware validation is still needed.
-
-![Simulated plot progress: completed paths change from black to coral](docs/images/plot-progress.gif)
-
-*Simulated progress animation; the illustration is not a recording of a physical plot.*
+The driver can report motion slightly ahead of the physical pen. The server keeps the trace in memory for the current session, so restarting it clears the stroke history.
 
 ## Preplanned large-SVG workflow
 
@@ -78,7 +78,7 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 
 - Pre-plot estimate: time, pen-down distance, total distance, pen lifts
 - Progress bar with remaining-time based on the estimate
-- Live pen cursor and coral progress overlay on the preview
+- Live pen cursor and orange completed-stroke overlay on the preview
 - UI Pause / Resume / Cancel — cancel returns to origin via `res_home`
 - Physical pause button toggles: press to pause, press again to resume
 
@@ -193,7 +193,7 @@ Plotter Hub can update itself from the web UI, or you can update manually over s
 
 ### From the UI (recommended)
 
-When a newer version is published on `main`, a banner appears at the top of the page — **Update available: `<current>` → `<latest>`** — with **Update now** and **Skip**. The same controls, plus the current version, an availability badge, and a **Check now** button, live under **Settings → About & Updates**.
+When a newer version is published on `main`, a banner appears at the top of the page — **Update available: `<current>` → `<latest>`** — with **Update now** and **Skip**. The same controls, plus the current version, an availability badge, and a **Check now** button, live under **Settings → Advanced settings → About & Updates**.
 
 - **Update now** pulls the latest version, re-runs `install.sh`, and restarts the service. The installer log streams live in a dialog and the page reconnects on its own once the new version is up (don't close the tab — it takes a minute or two).
 - **Skip** hides the banner for that version; it comes back only when a *newer* version is released. You can still start the update later from Settings (the skip just suppresses the banner).
@@ -244,7 +244,7 @@ For a seamless browser workflow, start the local companion instead:
 ```
 
 Keep that terminal open, copy the printed token, select **Plan locally** below
-the Plotter Hub upload area, and paste the token once. The browser sends the
+the Plotter Hub upload area, open **Planner token**, and paste the token once. The browser sends the
 source SVG only to the companion bound to `127.0.0.1`; the companion returns a
 Plob, and the browser uploads that Plob to the Pi automatically. The token is
 required on every request and is stored only in the laptop browser's local
