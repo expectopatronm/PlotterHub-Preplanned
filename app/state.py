@@ -74,6 +74,8 @@ _active_id: str | None = None
 _awaiting_next_job: bool = False
 _pause_at_pen_up_pending: bool = False
 _last_pen_position: dict | None = None
+_plot_trace_lock = threading.Lock()
+_plot_trace: dict = {"job_id": None, "revision": 0, "runs": []}
 _error: str | None = None
 
 _clients: set = set()
@@ -215,6 +217,7 @@ def snapshot() -> dict:
         "awaiting_next_job": _awaiting_next_job,
         "pause_at_pen_up_pending": _pause_at_pen_up_pending,
         "last_pen_position": dict(_last_pen_position) if _last_pen_position else None,
+        "plot_trace": plot_trace_status(),
         "status": _derive_top_status(),
         "error": _error,
     }
@@ -390,6 +393,38 @@ def next_paused_job() -> dict | None:
 
 def broadcast() -> None:
     _broadcast()
+
+
+def plot_trace_status() -> dict:
+    with _plot_trace_lock:
+        return {"job_id": _plot_trace["job_id"], "revision": _plot_trace["revision"],
+                "distances": [run["distance"] for run in _plot_trace["runs"]]}
+
+
+def plot_trace_snapshot() -> dict:
+    with _plot_trace_lock:
+        return deepcopy(_plot_trace)
+
+
+def start_plot_trace(job_id: str, paths: list, reset: bool) -> None:
+    with _plot_trace_lock:
+        if reset or _plot_trace["job_id"] != job_id:
+            _plot_trace["job_id"] = job_id
+            _plot_trace["runs"] = []
+        _plot_trace["runs"].append({"paths": paths, "distance": 0.0})
+        _plot_trace["revision"] += 1
+    _broadcast()
+
+
+def update_plot_trace(job_id: str, distance: float) -> None:
+    with _plot_trace_lock:
+        if _plot_trace["job_id"] != job_id or not _plot_trace["runs"]:
+            return
+        _plot_trace["runs"][-1]["distance"] = max(0.0, distance)
+        payload = {"type": "plot_trace", "job_id": job_id,
+                   "revision": _plot_trace["revision"], "distance": max(0.0, distance)}
+    if _loop is not None and _event_queue is not None:
+        _loop.call_soon_threadsafe(_event_queue.put_nowait, payload)
 
 
 def _broadcast() -> None:

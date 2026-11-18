@@ -451,6 +451,7 @@ function renderFeaturedJob() {
   activeSummaryStatus.textContent = statusLabel(job.status);
   activeSummaryTitle.textContent = job.status === "plotting" ? "NOW PLOTTING" : statusLabel(job.status).toUpperCase();
   activeSummaryFile.textContent = job.filename || "";
+  renderPlotTrace();
 }
 
 function createCardForJob(job) {
@@ -1965,6 +1966,76 @@ const PEN_POSITION_STATUSES = new Set([
   "plotting", "paused", "awaiting_pen_change", "plotting_calibration", "homing",
 ]);
 
+let plotTrace = null;
+let traceRequest = null;
+
+function syncPlotTrace(status) {
+  if (!status?.job_id) return;
+  if (plotTrace?.job_id === status.job_id && plotTrace.revision === status.revision) {
+    status.distances.forEach((distance, i) => {
+      if (plotTrace.runs[i]) plotTrace.runs[i].distance = distance;
+    });
+    renderPlotTrace();
+    return;
+  }
+  const key = `${status.job_id}:${status.revision}`;
+  if (traceRequest === key) return;
+  traceRequest = key;
+  fetch('/plot-trace').then((response) => response.json()).then((trace) => {
+    if (serverState.plot_trace?.job_id !== trace.job_id ||
+        serverState.plot_trace?.revision !== trace.revision) return;
+    plotTrace = trace;
+    syncPlotTrace(serverState.plot_trace);
+  }).catch(console.error).finally(() => { if (traceRequest === key) traceRequest = null; });
+}
+
+function renderPlotTrace() {
+  if (!plotTrace) return;
+  const job = serverState.queue.find((item) => item.job_id === plotTrace.job_id);
+  if (!job) return;
+  const card = cardEls.get(job.job_id);
+  const targets = [card?.querySelector('.paper')];
+  const featuredJob = serverState.active_id || serverState.queue[0]?.job_id;
+  if (featuredJob === job.job_id) targets.push(featuredPreview.querySelector('.paper'));
+  for (const paper of targets.filter(Boolean)) {
+    let svg = paper.querySelector('.plot-trace');
+    const key = `${plotTrace.job_id}:${plotTrace.revision}`;
+    if (!svg || svg.dataset.key !== key) {
+      svg?.remove();
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', `0 0 ${job.paper_width_mm} ${job.paper_height_mm}`);
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.classList.add('plot-trace');
+      svg.dataset.key = key;
+      plotTrace.runs.forEach((run, runIndex) => {
+        let offset = 0;
+        run.paths.forEach((points) => {
+          let length = 0;
+          for (let i = 1; i < points.length; i++) {
+            length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+          }
+          if (!length) return;
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          line.setAttribute('points', points.map((point) => point.join(',')).join(' '));
+          line.dataset.run = runIndex;
+          line.dataset.offset = offset;
+          line.dataset.length = length;
+          line.setAttribute('stroke-dasharray', `${length} ${length}`);
+          svg.appendChild(line);
+          offset += length;
+        });
+      });
+      paper.appendChild(svg);
+    }
+    svg.querySelectorAll('polyline').forEach((line) => {
+      const distance = plotTrace.runs[Number(line.dataset.run)].distance;
+      const length = Number(line.dataset.length);
+      const done = Math.max(0, Math.min(length, distance - Number(line.dataset.offset)));
+      line.setAttribute('stroke-dashoffset', length - done);
+    });
+  }
+}
+
 function updatePenCursor(msg) {
   const active = serverState.active_id ? cardEls.get(serverState.active_id) : null;
   if (!active) return;
@@ -2020,8 +2091,13 @@ function connectWs() {
       renderQueue();
       applyTopControls();
       applyPenCursor();
+      syncPlotTrace(msg.plot_trace);
     } else if (msg.type === "position") {
       updatePenCursor(msg);
+    } else if (msg.type === "plot_trace" && plotTrace?.job_id === msg.job_id && plotTrace.revision === msg.revision) {
+      plotTrace.runs.at(-1).distance = msg.distance;
+      if (serverState.plot_trace?.revision === msg.revision) serverState.plot_trace.distances = plotTrace.runs.map((run) => run.distance);
+      renderPlotTrace();
     }
   };
   ws.onclose = () => setTimeout(connectWs, 2000);

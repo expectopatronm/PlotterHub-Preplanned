@@ -101,6 +101,11 @@ def index():
     return HTMLResponse(html.replace("__ASSET_VERSION__", config.APP_VERSION))
 
 
+@app.get("/plot-trace")
+def plot_trace():
+    return state.plot_trace_snapshot()
+
+
 # SVG storage -------------------------------------------------------------
 
 async def _store_svg_upload(file: UploadFile, path: Path) -> None:

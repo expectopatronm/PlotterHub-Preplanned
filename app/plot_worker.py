@@ -119,6 +119,9 @@ def _position_poll_loop() -> None:
         ad = _current_ad
         if ad is not None and hasattr(ad, "pen") and hasattr(ad.pen, "phys"):
             try:
+                trace_job = getattr(ad, "_trace_job_id", None)
+                if trace_job and getattr(ad, "_trace_started", False):
+                    state.update_plot_trace(trace_job, ad.plot_status.stats.down_travel_inch * 25.4)
                 x_in = ad.pen.phys.xpos
                 y_in = ad.pen.phys.ypos
                 z_up = getattr(ad.pen.phys, "z_up", None)
@@ -232,10 +235,38 @@ def _stop_button_poll() -> None:
 
 # pyaxidraw wrappers -------------------------------------------------------
 
+class TracedAxiDraw(axidraw.AxiDraw):
+    """Expose the same ordered, clipped paths that the driver plots."""
+
+    def plot_doc_digest(self, digest):
+        if getattr(self, "_trace_job_id", None) and digest:
+            width = self._trace_paper_width
+            rotated = self.rotate_page
+            paths = []
+            for layer in digest.layers:
+                for item in layer.paths:
+                    for subpath in item.subpaths or []:
+                        points = []
+                        for x, y in subpath:
+                            x, y = x * 25.4, y * 25.4
+                            points.append([round(width - y, 4), round(x, 4)] if rotated
+                                          else [round(x, 4), round(y, 4)])
+                        if len(points) > 1:
+                            paths.append(points)
+            state.start_plot_trace(self._trace_job_id, paths, self._trace_reset)
+            self._trace_started = True
+        super().plot_doc_digest(digest)
+        if getattr(self, "_trace_started", False):
+            distance = self.plot_status.stats.down_travel_inch * 25.4
+            if not self.plot_status.stopped:
+                distance = 1e30
+            self._trace_started = False
+            state.update_plot_trace(self._trace_job_id, distance)
+
 def _run_stage(current_svg: Path, mode: str, job: dict,
                stage: dict | None = None) -> tuple[int, str]:
     global _current_ad
-    ad = axidraw.AxiDraw()
+    ad = TracedAxiDraw()
     try:
         ad.plot_setup(str(current_svg))
         ad.options.mode = mode
@@ -247,6 +278,10 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
         ad.options.speed_pendown = speeds.get("speed_pendown", job["speed_pendown"])
         ad.options.speed_penup = speeds.get("speed_penup", job["speed_penup"])
         ad.options.accel = speeds.get("acceleration", job["acceleration"])
+        if stage is not None and mode in ("plot", "res_plot"):
+            ad._trace_job_id = job["job_id"]
+            ad._trace_paper_width = job["paper_width_mm"]
+            ad._trace_reset = mode == "plot" and job.get("current_stage_index", 0) == 0
         _current_ad = ad
         _start_position_poll()
         output_svg = ad.plot_run(output=True)

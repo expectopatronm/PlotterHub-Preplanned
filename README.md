@@ -6,6 +6,18 @@ A self-hosted plot server for the iDraw H SE A3 and AxiDraw-class pen plotters. 
 
 Open `http://plotterhub.local` (or whatever your Pi's hostname is) and you get a drag-and-drop UI with layer-by-layer plotting, pen-change pauses, paper-size presets, and a live pen-position cursor.
 
+## Interface
+
+The dashboard brings the drawing preview, queue, planning location, and machine controls together. Drop one or more SVG files onto the upload area, choose whether to plan on the Pi or locally, then expand a queued job to configure its layers, page, speed, transforms, and optimization.
+
+![Plotter Hub dashboard with an empty drawing preview and queue](docs/images/dashboard.jpg)
+
+Settings provide the plotter model, display units, speed defaults, optimization, and job options. The same settings can be adjusted per job where supported.
+
+![Plotter Hub settings showing display, plotter model, speed, and optimization controls](docs/images/settings.jpg)
+
+During a plot, the preview overlays the driver's completed pen-down path in coral. This follows commands sent to the plotter, so it can appear slightly ahead of the physical pen. The overlay is kept in memory and does not restore earlier progress after a server restart; hardware validation is still needed.
+
 ## Preplanned large-SVG workflow
 
 This fork adds laptop-side planning for drawings that are too expensive to
@@ -58,7 +70,7 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 
 - Pre-plot estimate: time, pen-down distance, total distance, pen lifts
 - Progress bar with remaining-time based on the estimate
-- Live pen cursor on the preview (blue while drawing, grey while traveling)
+- Live pen cursor and coral progress overlay on the preview
 - UI Pause / Resume / Cancel — cancel returns to origin via `res_home`
 - Physical pause button toggles: press to pause, press again to resume
 
