@@ -496,8 +496,12 @@ function renderQueueOverview() {
 }
 
 function renderFeaturedJob() {
-  const job = serverState.queue.find((item) => item.job_id === serverState.active_id)
-    || serverState.queue[0];
+  const jobs = serverState.queue;
+  const job = jobs.find((item) => item.job_id === serverState.active_id)
+    || jobs.find((item) => item.job_id === serverState.plot_trace?.job_id)
+    || jobs.reduce((latest, item) => (item.started_at || 0) > (latest?.started_at || 0) ? item : latest, null)
+    || jobs[0];
+  featuredPreview.dataset.jobId = job?.job_id || "";
   $("surface-name").textContent = job ? (cardEls.get(job.job_id)?.querySelector(".paper-size")?.selectedOptions[0]?.textContent || formatPaperLabel(job)) : "—";
   if (!job) {
     featuredPreview.innerHTML = '<img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing">';
@@ -533,6 +537,7 @@ function renderFeaturedJob() {
   const paperName = job.paper_size_name || guessPresetFromDims(job.paper_width_mm, job.paper_height_mm).preset;
   activeSummaryFile.textContent = pathCount == null ? formatPaperLabel(job) : paperName + " · " + pathCount.toLocaleString() + " paths";
   renderPlotTrace();
+  applyPenCursor();
 }
 
 function createCardForJob(job) {
@@ -2127,9 +2132,14 @@ const PEN_POSITION_STATUSES = new Set([
 
 let plotTrace = null;
 let traceRequest = null;
+const tracePlayback = new WeakMap();
 
 function syncPlotTrace(status) {
-  if (!status?.job_id) return;
+  if (!status?.job_id) {
+    plotTrace = null;
+    document.querySelectorAll(".plot-trace").forEach(node => node.remove());
+    return;
+  }
   if (plotTrace?.job_id === status.job_id && plotTrace.revision === status.revision) {
     status.distances.forEach((distance, i) => {
       if (plotTrace.runs[i]) plotTrace.runs[i].distance = distance;
@@ -2154,8 +2164,7 @@ function renderPlotTrace() {
   if (!job) return;
   const card = cardEls.get(job.job_id);
   const targets = [card?.querySelector('.paper')];
-  const featuredJob = serverState.active_id || serverState.queue[0]?.job_id;
-  if (featuredJob === job.job_id) targets.push(featuredPreview.querySelector('.paper'));
+  if (featuredPreview.dataset.jobId === job.job_id) targets.push(featuredPreview.querySelector('.paper'));
   for (const paper of targets.filter(Boolean)) {
     let svg = paper.querySelector('.plot-trace');
     const key = `${plotTrace.job_id}:${plotTrace.revision}`;
@@ -2166,6 +2175,11 @@ function renderPlotTrace() {
       svg.setAttribute('preserveAspectRatio', 'none');
       svg.classList.add('plot-trace');
       svg.dataset.key = key;
+      const planned = document.createElementNS(svg.namespaceURI, "g");
+      planned.classList.add("trace-plan");
+      const drawn = document.createElementNS(svg.namespaceURI, "g");
+      drawn.classList.add("trace-drawn");
+      svg.append(planned, drawn);
       plotTrace.runs.forEach((run, runIndex) => {
         let offset = 0;
         run.paths.forEach((points) => {
@@ -2176,21 +2190,46 @@ function renderPlotTrace() {
           if (!length) return;
           const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
           line.setAttribute('points', points.map((point) => point.join(',')).join(' '));
+          planned.appendChild(line.cloneNode(false));
           line.dataset.run = runIndex;
           line.dataset.offset = offset;
           line.dataset.length = length;
           line.setAttribute('stroke-dasharray', `${length} ${length}`);
-          svg.appendChild(line);
+          drawn.appendChild(line);
           offset += length;
         });
       });
       paper.appendChild(svg);
     }
-    svg.querySelectorAll('polyline').forEach((line) => {
-      const distance = plotTrace.runs[Number(line.dataset.run)].distance;
-      const length = Number(line.dataset.length);
-      const done = Math.max(0, Math.min(length, distance - Number(line.dataset.offset)));
-      line.setAttribute('stroke-dashoffset', length - done);
+    // Only touch the current stroke and strokes crossed since the last tick.
+    // A cloned dashboard overlay gets its own playback cursor.
+    let playback = tracePlayback.get(svg);
+    if (!playback) {
+      playback = plotTrace.runs.map(() => ({lines: [], index: 0, distance: -1}));
+      for (const line of svg.querySelectorAll(".trace-drawn polyline")) {
+        playback[Number(line.dataset.run)].lines.push(line);
+        line.style.visibility = "hidden";
+      }
+      tracePlayback.set(svg, playback);
+    }
+    playback.forEach((run, i) => {
+      const distance = plotTrace.runs[i].distance;
+      if (distance === run.distance) return;
+      if (distance < run.distance) {
+        for (const line of run.lines.slice(0, run.index + 1)) line.style.visibility = "hidden";
+        run.index = 0;
+      }
+      run.distance = distance;
+      while (run.index < run.lines.length) {
+        const line = run.lines[run.index];
+        const length = Number(line.dataset.length);
+        const done = Math.min(length, distance - Number(line.dataset.offset));
+        if (done <= 0) break;
+        line.setAttribute("stroke-dashoffset", length - done);
+        line.style.visibility = "visible";
+        if (done < length) break;
+        run.index++;
+      }
     });
   }
 }
@@ -2202,20 +2241,11 @@ function updatePenCursor(msg) {
   const job = serverState.queue.find((j) => j.job_id === serverState.active_id);
   if (!cursors.length || !job) return;
   const w = job.paper_width_mm, h = job.paper_height_mm;
-  // AxiDraw's auto_rotate (on by default) rotates portrait documents
-  // (height > width) 90° CCW onto the landscape bed, so the reported physical
-  // pen position arrives in that rotated frame: phys_x runs along the document
-  // height and phys_y runs (inverted) along the document width. Map it back
-  // into the upright document frame the preview shows, otherwise the dot
-  // tracks the wrong axis and appears to move up/down instead of following.
-  let leftPct, topPct;
-  if (h > w) {
-    leftPct = ((w - msg.y_mm) / w) * 100;
-    topPct = (msg.x_mm / h) * 100;
-  } else {
-    leftPct = (msg.x_mm / w) * 100;
-    topPct = (msg.y_mm / h) * 100;
-  }
+  if (msg.job_id && msg.job_id !== job.job_id) return;
+  // Older servers publish bed coordinates only.
+  const x = msg.paper_x_mm ?? (h > w ? w - msg.y_mm : msg.x_mm);
+  const y = msg.paper_y_mm ?? (h > w ? msg.x_mm : msg.y_mm);
+  const leftPct = x / w * 100, topPct = y / h * 100;
   cursors.forEach((cursor) => {
     cursor.hidden = false;
     cursor.style.left = `${leftPct}%`;
@@ -2238,6 +2268,7 @@ function applyPenCursor() {
   }
   const pos = serverState.last_pen_position;
   if (pos) updatePenCursor(pos);
+  else hideAllPenCursors();
 }
 
 // ───── WebSocket ─────────────────────────────────────────────────────────
@@ -2260,11 +2291,14 @@ function connectWs() {
       applyPenCursor();
       syncPlotTrace(msg.plot_trace);
     } else if (msg.type === "position") {
-      updatePenCursor(msg);
-    } else if (msg.type === "plot_trace" && plotTrace?.job_id === msg.job_id && plotTrace.revision === msg.revision) {
-      plotTrace.runs.at(-1).distance = msg.distance;
-      if (serverState.plot_trace?.revision === msg.revision) serverState.plot_trace.distances = plotTrace.runs.map((run) => run.distance);
-      renderPlotTrace();
+      if (msg.job_id && msg.job_id !== serverState.active_id) return;
+      serverState.last_pen_position = msg;
+      applyPenCursor();
+    } else if (msg.type === "plot_trace") {
+      const status = serverState.plot_trace;
+      if (status?.job_id !== msg.job_id || status.revision !== msg.revision || !status.distances.length) return;
+      status.distances[status.distances.length - 1] = msg.distance;
+      syncPlotTrace(status);
     }
   };
   ws.onclose = () => { setConnection(false); setTimeout(connectWs, 2000); };

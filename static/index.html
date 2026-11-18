@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk12" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk13" />
 </head>
 <body>
   <header class="site-header">
@@ -82,12 +82,12 @@
     <aside class="desk-sidebar">
       <h2>APP<br>SETTINGS</h2>
       <nav aria-label="Control desk">
-        <button type="button" data-desk-nav="home"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="13" y="2" width="7" height="7" rx="1"/><rect x="2" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg> PLOTTER ONLINE</button>
-        <button type="button" data-desk-nav="queue"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h18M2 11h18M2 17h18"/><circle cx="7" cy="5" r="1.7"/><circle cx="15" cy="11" r="1.7"/><circle cx="8" cy="17" r="1.7"/></svg> QUEUE</button>
+        <button type="button" data-desk-nav="home"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="13" y="2" width="7" height="7" rx="1"/><rect x="2" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg><span>Plotter online</span></button>
+        <button type="button" data-desk-nav="queue"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h18M2 11h18M2 17h18"/><circle cx="7" cy="5" r="1.7"/><circle cx="15" cy="11" r="1.7"/><circle cx="8" cy="17" r="1.7"/></svg><span>Queue</span></button>
         <button type="button" class="selected" data-desk-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg> SETTINGS <span>→</span></button>
+        </svg><span>Settings</span><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
       </nav>
     </aside>
     <div class="modal-card scrollable">
@@ -292,13 +292,13 @@
       </div>
       <div class="actions">
         <button id="settings-cancel" class="neutral" data-i18n="common.cancel">Cancel</button>
-        <button id="settings-save" class="primary" data-i18n="common.save">Save</button>
+        <button id="settings-save" class="primary caption-button"><span data-i18n="common.save">Save</span><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
       </div>
       <div id="settings-message" class="muted"></div>
     </div>
     <form class="component-strip" aria-label="Component samples">
       <h2>Component<br>strip</h2>
-      <label>Primary button<button class="sample-save" type="submit">Save　→</button></label>
+      <label>Primary button<button class="sample-save caption-button" type="submit"><span>Save</span><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></label>
       <label>Secondary button<button type="reset">Cancel</button></label>
       <label>Checkbox<span><input name="option" type="checkbox" checked> Option</span></label>
       <label>Slider<span class="slider-row"><input name="level" type="range" value="62"><output>62%</output></span></label>
@@ -380,7 +380,7 @@
       <div class="actions">
         <button id="plot-btn" hidden class="primary" data-i18n="controls.plot">Plot</button>
         <div class="pause-control">
-          <button id="pause-btn" class="secondary" hidden>
+          <button id="pause-btn" class="secondary caption-button leading-icon" hidden>
             <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor"><rect x="3" y="2" width="7" height="24" rx="2"/><rect x="18" y="2" width="7" height="24" rx="2"/></svg>
             <span data-i18n="controls.pause">Pause</span>
           </button>
@@ -392,7 +392,7 @@
         <button id="resume-btn" class="primary" hidden data-i18n="controls.resume">Resume</button>
         <button id="continue-btn" class="primary" hidden data-i18n="controls.continue">Continue</button>
         <button id="calibrate-btn" class="secondary" hidden data-i18n="controls.calibrate">Plot Calibration Layer</button>
-        <button id="cancel-btn" class="danger" hidden>
+        <button id="cancel-btn" class="danger caption-button leading-icon" hidden>
           <svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"><path d="m4 4 20 20m0-20L4 24"/></svg>
           <span data-i18n="common.cancel">Cancel</span>
         </button>
@@ -423,7 +423,7 @@
       <div class="job-settings-heading">
         <h2>QUEUE — JOB SETUP</h2>
         <select id="job-picker" aria-label="Select queue job" hidden></select>
-        <button type="button" class="neutral" data-desk-nav="home"><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><span>Back to queue</span></button>
+        <button type="button" class="neutral caption-button leading-icon" data-desk-nav="home"><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><span>Back to queue</span></button>
       </div>
       <div id="queue-list"></div>
       <div id="queue-empty" class="empty-hint"><span data-i18n="queue.empty">Drop an SVG to get started.</span> <button type="button" class="add-queue-file">Add to queue</button></div>
@@ -668,7 +668,7 @@
                 </label>
               </div>
             </section>
-            <div class="job-footer actions"><button type="button" class="close-job">Close</button><button type="button" class="add-queue-file primary"><span>Add to queue</span><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></div>
+            <div class="job-footer actions"><button type="button" class="close-job">Close</button><button type="button" class="add-queue-file primary caption-button"><span>Add to queue</span><svg class="desk-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></div>
           </div>
         </div>
       </div>
@@ -704,7 +704,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk12";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk13";
       document.body.appendChild(s);
     });
   </script>

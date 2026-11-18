@@ -121,15 +121,17 @@ def _position_poll_loop() -> None:
             try:
                 trace_job = getattr(ad, "_trace_job_id", None)
                 if trace_job and getattr(ad, "_trace_started", False):
-                    state.update_plot_trace(trace_job, ad.plot_status.stats.down_travel_inch * 25.4)
+                    state.update_plot_trace(trace_job, ad.trace_distance_mm())
                 x_in = ad.pen.phys.xpos
                 y_in = ad.pen.phys.ypos
                 z_up = getattr(ad.pen.phys, "z_up", None)
                 if x_in is not None and y_in is not None:
                     pen_down = (z_up is False)
-                    key = (x_in, y_in, pen_down)
+                    paper_x, paper_y = ad.paper_point(x_in * 25.4, y_in * 25.4)
+                    key = (paper_x, paper_y, pen_down)
                     if key != last:
-                        state.emit_position(x_in * 25.4, y_in * 25.4, pen_down)
+                        state.emit_position(x_in * 25.4, y_in * 25.4, pen_down,
+                                            ad._position_job_id, paper_x, paper_y)
                         last = key
                 if z_up is True and state.pause_at_pen_up_pending():
                     state.set_pause_at_pen_up_pending(False)
@@ -238,26 +240,36 @@ def _stop_button_poll() -> None:
 class TracedAxiDraw(axidraw.AxiDraw):
     """Expose the same ordered, clipped paths that the driver plots."""
 
+    def paper_point(self, x_mm, y_mm):
+        """Convert bed coordinates to the upright preview for this job."""
+        if self._plob_rotated or (self.rotate_page and self.params.auto_rotate_ccw):
+            return self._trace_paper_width - y_mm, x_mm
+        if self.rotate_page:
+            return y_mm, self._trace_paper_height - x_mm
+        return x_mm, y_mm
+
+    def trace_distance_mm(self):
+        """Return pen-down travel since the start of this (possibly resumed) run."""
+        return max(0.0, self.plot_status.stats.down_travel_inch - self._trace_start_inch) * 25.4
+
     def plot_doc_digest(self, digest):
         if getattr(self, "_trace_job_id", None) and digest:
-            width = self._trace_paper_width
-            rotated = self.rotate_page
+            self._trace_start_inch = self.plot_status.stats.down_travel_inch
             paths = []
             for layer in digest.layers:
                 for item in layer.paths:
                     for subpath in item.subpaths or []:
                         points = []
                         for x, y in subpath:
-                            x, y = x * 25.4, y * 25.4
-                            points.append([round(width - y, 4), round(x, 4)] if rotated
-                                          else [round(x, 4), round(y, 4)])
+                            px, py = self.paper_point(x * 25.4, y * 25.4)
+                            points.append([round(px, 4), round(py, 4)])
                         if len(points) > 1:
                             paths.append(points)
             state.start_plot_trace(self._trace_job_id, paths, self._trace_reset)
             self._trace_started = True
         super().plot_doc_digest(digest)
         if getattr(self, "_trace_started", False):
-            distance = self.plot_status.stats.down_travel_inch * 25.4
+            distance = self.trace_distance_mm()
             if not self.plot_status.stopped:
                 distance = 1e30
             self._trace_started = False
@@ -278,9 +290,12 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
         ad.options.speed_pendown = speeds.get("speed_pendown", job["speed_pendown"])
         ad.options.speed_penup = speeds.get("speed_penup", job["speed_penup"])
         ad.options.accel = speeds.get("acceleration", job["acceleration"])
+        ad._position_job_id = job["job_id"]
+        ad._trace_paper_width = job["paper_width_mm"]
+        ad._trace_paper_height = job["paper_height_mm"]
+        ad._plob_rotated = job.get("preplanned") and job.get("plob_auto_rotated")
         if stage is not None and mode in ("plot", "res_plot"):
             ad._trace_job_id = job["job_id"]
-            ad._trace_paper_width = job["paper_width_mm"]
             ad._trace_reset = mode == "plot" and job.get("current_stage_index", 0) == 0
         _current_ad = ad
         _start_position_poll()

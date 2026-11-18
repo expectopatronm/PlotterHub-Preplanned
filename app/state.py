@@ -323,7 +323,9 @@ def move_job(job_id: str, new_index: int) -> bool:
 
 
 def set_active(job_id: str | None) -> None:
-    global _active_id
+    global _active_id, _last_pen_position
+    if _active_id != job_id:
+        _last_pen_position = None
     _active_id = job_id
     _broadcast()
 
@@ -420,7 +422,9 @@ def update_plot_trace(job_id: str, distance: float) -> None:
     with _plot_trace_lock:
         if _plot_trace["job_id"] != job_id or not _plot_trace["runs"]:
             return
-        _plot_trace["runs"][-1]["distance"] = max(0.0, distance)
+        if distance <= _plot_trace["runs"][-1]["distance"]:
+            return
+        _plot_trace["runs"][-1]["distance"] = distance
         payload = {"type": "plot_trace", "job_id": job_id,
                    "revision": _plot_trace["revision"], "distance": max(0.0, distance)}
     if _loop is not None and _event_queue is not None:
@@ -434,12 +438,16 @@ def _broadcast() -> None:
     _loop.call_soon_threadsafe(_event_queue.put_nowait, payload)
 
 
-def emit_position(x_mm: float, y_mm: float, pen_down: bool) -> None:
+def emit_position(x_mm: float, y_mm: float, pen_down: bool, job_id: str,
+                  paper_x_mm: float, paper_y_mm: float) -> None:
     global _last_pen_position
-    _last_pen_position = {"x_mm": x_mm, "y_mm": y_mm, "pen_down": pen_down}
+    if job_id != _active_id:
+        return
+    _last_pen_position = {"x_mm": x_mm, "y_mm": y_mm, "pen_down": pen_down,
+                          "job_id": job_id, "paper_x_mm": paper_x_mm, "paper_y_mm": paper_y_mm}
     if _loop is None or _event_queue is None:
         return
-    payload = {"type": "position", "x_mm": x_mm, "y_mm": y_mm, "pen_down": pen_down}
+    payload = {"type": "position", **_last_pen_position}
     _loop.call_soon_threadsafe(_event_queue.put_nowait, payload)
 
 

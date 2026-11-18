@@ -260,7 +260,6 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem 0; color: #666; }
   border: 2px solid #fff;
   box-shadow: 0 0 0 1px #9ca3af, 0 2px 4px rgba(0,0,0,0.2);
   pointer-events: none;
-  transition: left 0.1s linear, top 0.1s linear;
   z-index: 10;
 }
 .pen-cursor.pen-down { background: #FEC600; box-shadow: 0 0 0 1px #FEC600, 0 2px 4px rgba(0,0,0,0.2); }
@@ -718,7 +717,11 @@ button:disabled { opacity: .45; cursor: default; }
 .featured-preview .paper { flex-shrink: 0; }
 .featured-preview.preplanned .paper-content polyline { fill: none; stroke: var(--ink); stroke-width: .01; }
 .plot-trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.plot-trace polyline { fill: none; stroke: #df5832; stroke-width: 1.8px; vector-effect: non-scaling-stroke; }
+.plot-trace polyline { fill: none; stroke-width: .6; stroke-linejoin: round; }
+.plot-trace .trace-plan { stroke: #110e0a; }
+.plot-trace .trace-drawn { stroke: #ed572a; }
+.featured-preview .paper:has(.plot-trace) .paper-content { filter: grayscale(1); }
+.pen-cursor.pen-down { background: #ed572a; box-shadow: 0 0 0 1px var(--ink); }
 .command-column { position: relative; isolation: isolate; min-width: 0; padding: 1.55vw 1.1vw 1.7vw 1.45vw; border-left: 2px solid; background: var(--pink); }
 .queue-mast { display: grid; grid-template-columns: max-content minmax(0,1fr); grid-template-rows: 1fr auto; position: relative; flex: none; height: 7.25vw; margin-bottom: 1.32vw; }
 .command-queue-heading { grid-area: 1/1; align-self: end; margin: 0 0 .65vw; color: var(--ink); font: 400 3.55vw/1.15 var(--display); text-transform: uppercase; }
@@ -778,7 +781,7 @@ body:has(#settings-modal:not([hidden])) { overflow: hidden; }
 .desk-sidebar button { justify-content: start; font-size: 1.65vw; padding: .65em .85em; }
 .desk-sidebar button span { margin-left: auto; }
 .desk-sidebar button.selected,.actions button.primary,.segmented .active { background: var(--burgundy); border-color: var(--cream); color: var(--cream); }
-.actions .primary::after { content: "→"; font-family: sans-serif; }
+
 .job-workspace,#settings-modal .modal-card { min-width: 0; width: auto; max-width: none; max-height: none; height: auto; padding: 1.5vw 1.8vw; background: var(--pink); border: 0; border-radius: 0; }
 .job-settings-heading,#settings-modal .modal-card > h2 { display: flex; justify-content: space-between; align-items: center; color: var(--ink); border-bottom: 1.5px solid; padding: 0 .5vw 1vw; margin: 0 0 1.4vw; }
 .job-settings-heading h2,#settings-modal .modal-card > h2 { text-transform: uppercase; color: var(--ink); font: 400 4.5vw/1.2 var(--display); letter-spacing: -.025em; }
@@ -1090,7 +1093,7 @@ summary { cursor: pointer; }
 .job-settings-heading .desk-arrow { transform: rotate(180deg); }
 .job-settings .desk-sidebar nav button { display: grid; grid-template-columns: 1.35em minmax(0,1fr) auto; align-items: center; gap: .65em; text-align: left; }
 .job-settings .desk-sidebar nav svg,.job-settings .desk-sidebar nav span { display: block; margin: 0; }
-.job-settings .job-footer .primary::after { content: none; }
+
 .job-settings .job-footer button,.job-settings-heading button { line-height: 1; }
 .job-settings .preview-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 2.2em; justify-content: center; gap: clamp(10px,2vw,32px); }
 .job-settings .preview-tools button { width: 100%; line-height: 1; }
@@ -1150,4 +1153,31 @@ summary { cursor: pointer; }
   .job-settings .col-preview { grid-row: 1; }
   .job-settings .col-form [data-section=layers] { grid-area: 2/1; }
   .job-settings .col-form [data-section=paper] { grid-area: 2/2; }
+}
+
+/* Equal side tracks keep the caption centered even when only one side has an icon. */
+.actions button,.component-strip button,.settings-update-actions button { align-items: center; justify-content: center; text-align: center; line-height: 1.15; }
+:is(.actions,.component-strip,.job-settings-heading) button.caption-button,
+#queue-controls .actions :is(#pause-btn,#cancel-btn) {
+  display: inline-grid; grid-template-columns: 1.12em auto 1.12em;
+  align-items: center; justify-content: center; column-gap: .4em; padding-inline: .55em;
+}
+.caption-button > span { grid-area: 1/2; text-align: center; }
+.caption-button > svg { grid-area: 1/3; display: block; justify-self: center; width: 1.12em; height: 1.12em; }
+.caption-button.leading-icon > svg { grid-column: 1; }
+#settings-modal .actions { gap: .75em; }
+#settings-modal .actions button { min-height: 2.45em; }
+#settings-modal .desk-sidebar nav button { display: grid; grid-template-columns: 1.35em minmax(0,1fr) auto; align-items: center; gap: .65em; text-align: left; }
+#settings-modal .desk-sidebar nav :is(span,svg) { display: block; margin: 0; }
+.card-section-reset,.job-actions .icon-btn { display: inline-grid; place-content: center; padding: 0; line-height: 1; }
+.advanced-settings[open] > summary,.extra[open] > summary,.job-management[open] > summary { margin-bottom: .65em; }
+.advanced-settings[open] > .card-section + .card-section { margin-top: .75em; }
+.advanced-settings[open] .card-section-body,.extra[open] > .field { row-gap: .55em; }
+.advanced-settings[open] .card-section:not(.collapsed) .card-section-body { display: grid; }
+.advanced-settings[open] .inline-check { margin: 0; }
+.job-management[open] .job-card-head { padding: .55em .75em; gap: .8em; }
+.job-management[open] .job-actions,.settings-update-actions { gap: .5em; flex-wrap: wrap; }
+@media (max-width:760px) {
+  #settings-modal .desk-sidebar nav button { grid-template-columns: auto auto; justify-content: center; gap: .35em; }
+  #settings-modal .desk-sidebar nav .desk-arrow { display: none; }
 }
