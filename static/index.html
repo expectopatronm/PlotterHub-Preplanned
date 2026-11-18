@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk10" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk11" />
 </head>
 <body>
   <header class="site-header">
@@ -368,9 +368,11 @@
       </aside>
     <section id="queue-controls" class="control-panel machine-panel">
       <div class="active-summary">
-        <span id="active-summary-status" class="active-summary-status" hidden>Queued</span>
-        <strong id="active-summary-title">No active job</strong>
-        <span id="active-summary-file"></span>
+        <div class="active-job-details">
+          <span id="active-summary-status" class="active-summary-status" hidden>Queued</span>
+          <strong id="active-summary-title">No active job</strong>
+          <span id="active-summary-file"></span>
+        </div>
       </div>
       <div class="panel-heading">
         <span class="panel-kicker">Machine control</span>
@@ -701,7 +703,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk10";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk11";
       document.body.appendChild(s);
     });
   </script>
