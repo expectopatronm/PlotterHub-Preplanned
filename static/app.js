@@ -23,7 +23,7 @@ const activeSummaryStatus = $("active-summary-status");
 const activeSummaryTitle = $("active-summary-title");
 const activeSummaryFile = $("active-summary-file");
 const plannerToken = $("planner-token");
-const plannerHint = $("planner-hint");
+const plannerCredentials = $("planner-credentials");
 const LOCAL_PLANNER_URL = "http://127.0.0.1:38473";
 
 function planningMode() {
@@ -32,8 +32,8 @@ function planningMode() {
 
 function syncPlannerControls() {
   const local = planningMode() === "local";
-  plannerToken.hidden = !local;
-  plannerHint.hidden = !local;
+  $("planner-config").hidden = !local;
+  if (!local && plannerCredentials.matches(":popover-open")) plannerCredentials.hidePopover();
   localStorage.setItem("plotterhub-planning-mode", planningMode());
 }
 
@@ -206,7 +206,11 @@ async function uploadAndQueue(file) {
     let uploadFile = file;
     if (planningMode() === "local" && !/\.plob\.svg$/i.test(file.name)) {
       const token = plannerToken.value.trim();
-      if (!token) throw new Error("Enter the token printed by tools\\start_planner.ps1.");
+      if (!token) {
+        plannerCredentials.showPopover();
+        plannerToken.focus();
+        throw new Error("Enter the token printed by tools\\start_planner.ps1.");
+      }
       localStorage.setItem("plotterhub-planner-token", token);
       label.textContent = `Planning ${file.name} on this laptop…`;
       const planned = await fetch(`${LOCAL_PLANNER_URL}/plan?model=${appSettings.plotter_model}`, {
@@ -515,7 +519,9 @@ function renderFeaturedJob() {
   activeSummaryStatus.textContent = statusLabel(job.status);
   activeSummaryStatus.hidden = ["plotting", "queued"].includes(job.status);
   activeSummaryTitle.textContent = job.name || job.filename;
-  activeSummaryFile.textContent = formatPaperLabel(job);
+  const pathCount = cardCtx.get(job.job_id)?.svg?.pathCount;
+  const paperName = job.paper_size_name || guessPresetFromDims(job.paper_width_mm, job.paper_height_mm).preset;
+  activeSummaryFile.textContent = pathCount == null ? formatPaperLabel(job) : paperName + " · " + pathCount.toLocaleString() + " paths";
   renderPlotTrace();
 }
 

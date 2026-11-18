@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk9" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk10" />
 </head>
 <body>
   <header class="site-header">
@@ -310,24 +310,42 @@
   <main class="control-page">
     <div class="studio-frame">
       <div class="upload-column">
-        <h2 class="desk-slogan">MAKE LINES.<br>NOT NOISE.</h2>
+        <svg class="poster-bands" viewBox="0 0 522 734" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id="pink-ink" width="256" height="74" patternUnits="userSpaceOnUse"><image href="/static/assets/blush.jpg" width="256" height="74"/></pattern>
+            <pattern id="red-ink" width="256" height="50" patternUnits="userSpaceOnUse"><image href="/static/assets/wine.jpg" width="256" height="50"/></pattern>
+          </defs>
+          <path fill="url(#pink-ink)" d="M0 414C102 205 315 124 522 180V420C324 244 64 347 0 675Z"/>
+          <path fill="url(#red-ink)" d="M115 379C219 254 372 211 522 280V422C399 313 231 333 115 379Z"/>
+        </svg>
+        <h2 class="desk-slogan"><img src="/static/assets/make-lines.webp" width="455" height="194" alt="Make lines. Not noise."></h2>
     <section id="upload-section" class="control-panel upload-panel">
       <div class="panel-heading">
         <span class="panel-kicker">New drawing</span>
         <strong>DROP SVG</strong>
       </div>
       <label class="drop-zone" id="drop-zone" for="file-input">
+        <svg class="drop-outline" viewBox="0 0 465 237" preserveAspectRatio="none" aria-hidden="true"><rect x="10" y="10" width="445" height="216" rx="34" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="12 10" stroke-linecap="round"/></svg>
         <svg class="drop-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M24 31V7M15 16l9-9 9 9M8 29v11h32V29" />
+          <path d="M24 28V7M15 16l9-9 9 9M4 26v9q0 3 3 3h34q3 0 3-3v-9" />
         </svg>
         <span>Drop SVG to begin</span><small>Or click to browse</small>
       </label>
       <input type="file" id="file-input" accept=".svg,image/svg+xml" multiple class="visually-hidden" />
-      <div class="planning-controls" aria-label="Planning location">
-        <strong>Plan location</strong><label><input type="radio" name="planning-mode" value="local" /> Plan locally</label>
-        <label><input type="radio" name="planning-mode" value="pi" checked /> Plan on Pi</label>
-        <input id="planner-token" type="password" placeholder="Local planner token" autocomplete="off" hidden />
-        <span id="planner-hint" class="muted" hidden>Run <code>.\tools\start_planner.ps1</code> on this laptop, then paste its token.</span>
+      <div class="planning-controls">
+        <div class="planning-heading">
+          <strong id="planning-label">Plan location</strong>
+          <button id="planner-config" popovertarget="planner-credentials" hidden aria-label="Configure local planner token" title="Local planner token">Planner token</button>
+        </div>
+        <div class="planning-toggle" role="radiogroup" aria-labelledby="planning-label">
+          <label><input type="radio" name="planning-mode" value="local">Plan locally</label>
+          <label><input type="radio" name="planning-mode" value="pi" checked>Plan on Pi</label>
+        </div>
+        <div id="planner-credentials" popover>
+          <label for="planner-token">Local planner token</label>
+          <input id="planner-token" type="password" autocomplete="off" aria-describedby="planner-hint">
+          <small id="planner-hint">Run <code>.\tools\start_planner.ps1</code> on this laptop and paste its token here.</small>
+        </div>
       </div>
       <div id="upload-error" class="error" hidden></div>
     </section>
@@ -340,13 +358,11 @@
       </section>
 
       <aside class="command-column">
-
-
-    <div class="command-queue-heading">
-      <span>QUEUE</span>
-      <strong id="queue-count">0</strong>
-    </div>
-    <button type="button" class="open-queue" data-desk-nav="queue">UP NEXT</button>
+        <div class="queue-mast">
+          <h2 class="command-queue-heading">Queue <strong id="queue-count">0</strong></h2>
+          <div class="queue-sun" aria-hidden="true"></div>
+          <button type="button" class="open-queue" data-desk-nav="queue"><span>Up next</span></button>
+        </div>
     <div id="queue-overview" class="queue-overview"></div>
 
       </aside>
@@ -361,12 +377,23 @@
       </div>
       <div class="actions">
         <button id="plot-btn" hidden class="primary" data-i18n="controls.plot">Plot</button>
-        <button id="pause-btn" class="secondary" hidden data-i18n="controls.pause">Pause</button>
-        <details class="pause-options" hidden><summary aria-label="More pause options" title="More pause options">⌄</summary><button id="pause-pen-up-btn" class="secondary" hidden title="Pause at the next pen lift to avoid leaving a dot mid-stroke (useful for pump-action pens)." data-i18n="controls.pause_pen_up" data-i18n-title="controls.pause_pen_up_title">Pause at Pen Lift</button></details>
+        <div class="pause-control">
+          <button id="pause-btn" class="secondary" hidden>
+            <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor"><rect x="3" y="2" width="7" height="24" rx="2"/><rect x="18" y="2" width="7" height="24" rx="2"/></svg>
+            <span data-i18n="controls.pause">Pause</span>
+          </button>
+          <details class="pause-options" hidden>
+            <summary aria-label="More pause options" title="More pause options">Pause options</summary>
+            <button id="pause-pen-up-btn" class="secondary" hidden data-i18n="controls.pause_pen_up" data-i18n-title="controls.pause_pen_up_title">Pause at Pen Lift</button>
+          </details>
+        </div>
         <button id="resume-btn" class="primary" hidden data-i18n="controls.resume">Resume</button>
         <button id="continue-btn" class="primary" hidden data-i18n="controls.continue">Continue</button>
         <button id="calibrate-btn" class="secondary" hidden data-i18n="controls.calibrate">Plot Calibration Layer</button>
-        <button id="cancel-btn" class="danger" hidden data-i18n="common.cancel">Cancel</button>
+        <button id="cancel-btn" class="danger" hidden>
+          <svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"><path d="m4 4 20 20m0-20L4 24"/></svg>
+          <span data-i18n="common.cancel">Cancel</span>
+        </button>
       </div>
       <div id="queue-progress" hidden>
         <div class="progress-bar"><div class="progress-fill"></div></div>
@@ -674,7 +701,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk9";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk10";
       document.body.appendChild(s);
     });
   </script>
