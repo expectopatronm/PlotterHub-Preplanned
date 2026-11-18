@@ -55,6 +55,8 @@ Highlights added by this fork:
 
 ## Background
 
+One source of SVG transfer sketches for the plotter is [my paint-by-numbers project, which I wrote about on LinkedIn](https://www.linkedin.com/pulse/building-paint-by-numbers-tool-chatgpt-5-so-i-can-start-shankar-kumar-ympse/).
+
 I didn't like that my iDraw H SE A3 plotter had to stay connected to my laptop to run a plot. Luckily it's compatible with the great [AxiDraw software](https://axidraw.com/), which can be installed on a Raspberry Pi — this repo is just a UI around [AxiDraw's Python library](https://axidraw.com/doc/py_api/).
 
 I also had a look at [saxi](https://github.com/nornagon/saxi), but it didn't support the physical pause button on my iDraw. AxiDraw does recognize button presses, so Plotter Hub supports it: press the button once to pause, press it a second time to resume the plot. The same button also continues to the next layer when the plot is paused for a pen change.
