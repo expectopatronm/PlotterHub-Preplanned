@@ -419,6 +419,7 @@ function renderQueue() {
   queueEmpty.hidden = serverState.queue.length > 0;
   queueControls.hidden = serverState.queue.length === 0;
   queueCount.textContent = String(serverState.queue.length);
+  refreshThemedSelects();
   renderFeaturedJob();
 }
 
@@ -439,6 +440,17 @@ function renderFeaturedJob() {
   if (source?.dataset.rendered) {
     featuredPreview.innerHTML = source.innerHTML;
     featuredPreview.classList.toggle("preplanned", !!job.preplanned);
+    const paper = featuredPreview.querySelector(".paper");
+    if (paper) {
+      const width = parseFloat(paper.style.width);
+      const height = parseFloat(paper.style.height);
+      const style = getComputedStyle(featuredPreview);
+      const availableWidth = featuredPreview.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const availableHeight = featuredPreview.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      if (width > 0 && height > 0 && availableWidth > 0 && availableHeight > 0) {
+        paper.style.transform = `scale(${Math.min(availableWidth / width, availableHeight / height)})`;
+      }
+    }
   } else {
     featuredPreview.innerHTML = '<div class="featured-empty">Preparing preview…</div>';
   }
@@ -1163,11 +1175,11 @@ function renderLayers(card, job) {
     const displayLabel = (override && override.label) || layer.label;
     // Optional pen name (API-set), trailing the layer name in grey.
     const penName = (override && override.pen_name) || "";
-    const swatch = layerSwatch(
-      override && override.type,
-      (ctx.svg.layerColors || {})[layer.index] || null,
-      ctx.svg.pageColor || null,
-    );
+    const penColor = (ctx.svg.layerColors || {})[layer.index] || null;
+    const layerType = override && override.type;
+    const swatch = !job.preplanned && (penColor || layerType)
+      ? layerSwatch(layerType, penColor, ctx.svg.pageColor || null)
+      : "";
     li.innerHTML = `
       <label>
         <input type="checkbox" data-index="${layer.index}" ${checked ? "checked" : ""} />
@@ -1782,6 +1794,7 @@ async function openSettings() {
       if (s && n) { s.value = n.value; updateSliderProgress(s); }
     }
   } catch (e) {}
+  refreshThemedSelects();
   settingsModal.hidden = false;
 }
 
@@ -2039,9 +2052,9 @@ function renderPlotTrace() {
 function updatePenCursor(msg) {
   const active = serverState.active_id ? cardEls.get(serverState.active_id) : null;
   if (!active) return;
-  const cursor = active.querySelector(".pen-cursor");
+  const cursors = [active.querySelector(".pen-cursor"), featuredPreview.querySelector(".pen-cursor")].filter(Boolean);
   const job = serverState.queue.find((j) => j.job_id === serverState.active_id);
-  if (!cursor || !job) return;
+  if (!cursors.length || !job) return;
   const w = job.paper_width_mm, h = job.paper_height_mm;
   // AxiDraw's auto_rotate (on by default) rotates portrait documents
   // (height > width) 90° CCW onto the landscape bed, so the reported physical
@@ -2057,10 +2070,12 @@ function updatePenCursor(msg) {
     leftPct = (msg.x_mm / w) * 100;
     topPct = (msg.y_mm / h) * 100;
   }
-  cursor.hidden = false;
-  cursor.style.left = `${leftPct}%`;
-  cursor.style.top = `${topPct}%`;
-  cursor.classList.toggle("pen-down", !!msg.pen_down);
+  cursors.forEach((cursor) => {
+    cursor.hidden = false;
+    cursor.style.left = `${leftPct}%`;
+    cursor.style.top = `${topPct}%`;
+    cursor.classList.toggle("pen-down", !!msg.pen_down);
+  });
 }
 
 function hideAllPenCursors() {
@@ -2106,6 +2121,123 @@ connectWs();
 loadAppSettings();
 loadAppVersion();
 loadUpdateStatus();
+
+// Keep the original select as the form control while drawing its menu in the app theme.
+let openSelectMenu = null;
+
+function closeSelectMenu() {
+  if (!openSelectMenu) return;
+  openSelectMenu.button.setAttribute('aria-expanded', 'false');
+  openSelectMenu.menu.remove();
+  openSelectMenu = null;
+}
+
+function refreshThemedSelects() {
+  document.querySelectorAll('select[data-themed-select]').forEach((select) => {
+    const button = select.parentElement.querySelector('.themed-select-button');
+    if (!button) return;
+    const value = select.selectedOptions[0]?.textContent.trim() || '';
+    const label = select.labels?.[0]?.querySelector('.field-label')?.textContent.trim();
+    button.textContent = value;
+    button.setAttribute('aria-label', label ? `${label}: ${value}` : value);
+    button.disabled = select.disabled;
+  });
+}
+
+function themeSelect(select) {
+  if (select.dataset.themedSelect) return;
+  select.dataset.themedSelect = 'true';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'themed-select';
+  select.before(wrapper);
+  wrapper.appendChild(select);
+  select.classList.add('visually-hidden');
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'themed-select-button';
+  button.setAttribute('aria-haspopup', 'listbox');
+  button.setAttribute('aria-expanded', 'false');
+  wrapper.appendChild(button);
+  select.addEventListener('change', refreshThemedSelects);
+  button.addEventListener('click', () => {
+    if (openSelectMenu?.button === button) { closeSelectMenu(); return; }
+    closeSelectMenu();
+    const menu = document.createElement('div');
+    menu.className = 'themed-select-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-label', button.getAttribute('aria-label'));
+    const addOption = (option) => {
+      if (option.hidden) return;
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'themed-select-option';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.selected));
+      item.disabled = option.disabled || option.parentElement.disabled;
+      item.textContent = option.textContent;
+      item.addEventListener('click', () => {
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        closeSelectMenu();
+        button.focus();
+      });
+      menu.appendChild(item);
+    };
+    Array.from(select.children).forEach((child) => {
+      if (child.tagName === 'OPTGROUP') {
+        const heading = document.createElement('div');
+        heading.className = 'themed-select-group';
+        heading.textContent = child.label;
+        menu.appendChild(heading);
+        Array.from(child.children).forEach(addOption);
+      } else if (child.tagName === 'OPTION') addOption(child);
+    });
+    document.body.appendChild(menu);
+    const rect = button.getBoundingClientRect();
+    const maxHeight = Math.min(300, window.innerHeight - 24);
+    const below = window.innerHeight - rect.bottom;
+    menu.style.width = `${rect.width}px`;
+    menu.style.left = `${rect.left}px`;
+    menu.style.maxHeight = `${maxHeight}px`;
+    menu.style.top = below >= Math.min(menu.scrollHeight, maxHeight)
+      ? `${rect.bottom + 4}px` : `${Math.max(8, rect.top - Math.min(menu.scrollHeight, maxHeight) - 4)}px`;
+    button.setAttribute('aria-expanded', 'true');
+    openSelectMenu = { button, menu };
+    const selected = menu.querySelector('[aria-selected="true"]:not(:disabled)');
+    (selected || menu.querySelector('[role="option"]:not(:disabled)'))?.focus();
+  });
+  refreshThemedSelects();
+}
+
+document.querySelectorAll('select').forEach(themeSelect);
+new MutationObserver((changes) => changes.forEach((change) => change.addedNodes.forEach((node) => {
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
+  if (node.matches('select')) themeSelect(node);
+  node.querySelectorAll('select').forEach(themeSelect);
+}))).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('click', (event) => {
+  if (openSelectMenu && !openSelectMenu.menu.contains(event.target) && event.target !== openSelectMenu.button) closeSelectMenu();
+  requestAnimationFrame(refreshThemedSelects);
+});
+document.addEventListener('keydown', (event) => {
+  if (!openSelectMenu) return;
+  if (event.key === 'Escape') { const button = openSelectMenu.button; closeSelectMenu(); button.focus(); }
+  else if (event.key === 'Tab') closeSelectMenu();
+  else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    const items = Array.from(openSelectMenu.menu.querySelectorAll('[role="option"]:not(:disabled)'));
+    const index = items.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : Math.max(0, Math.min(items.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+    items[next]?.focus();
+  }
+});
+window.addEventListener('resize', closeSelectMenu);
+document.addEventListener('scroll', (event) => {
+  if (openSelectMenu && !openSelectMenu.menu.contains(event.target)) closeSelectMenu();
+}, true);
 
 async function loadAppVersion() {
   try {
@@ -2343,4 +2475,5 @@ window.addEventListener("resize", () => {
     const job = serverState.queue.find((j) => j.job_id === id);
     if (job) updatePreviewTransform(card, job);
   });
+  renderFeaturedJob();
 });

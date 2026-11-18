@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-ui5" />
 </head>
 <body>
   <header class="site-header">
@@ -282,23 +282,6 @@
 
   <main class="control-page">
     <div class="studio-frame">
-      <div class="brand-ribbon ribbon-back" aria-hidden="true">
-        <svg viewBox="-55 0 270 900" preserveAspectRatio="xMidYMin meet">
-          <path class="ribbon-outline" d="M-60 65 C110 -5 220 100 155 260 C80 410 -90 650 110 760 C160 788 210 788 260 780" />
-          <path id="ribbon-back-path" d="M-60 65 C110 -5 220 100 155 260 C80 410 -90 650 110 760 C160 788 210 788 260 780" />
-          <text dy="20"><textPath href="#ribbon-back-path" startOffset="11%">PLOTTER HUB</textPath></text>
-        </svg>
-      </div>
-      <div class="brand-ribbon ribbon-front" aria-hidden="true">
-        <svg viewBox="-55 0 270 900" preserveAspectRatio="xMidYMin meet">
-          <defs><clipPath id="ribbon-ahead" clipPathUnits="userSpaceOnUse"><rect x="120" y="-200" width="500" height="730" /></clipPath></defs>
-          <g clip-path="url(#ribbon-ahead)">
-          <path class="ribbon-outline" d="M-60 65 C110 -5 220 100 155 260 C80 410 -90 650 110 760 C160 788 210 788 260 780" />
-          <path id="ribbon-path" d="M-60 65 C110 -5 220 100 155 260 C80 410 -90 650 110 760 C160 788 210 788 260 780" />
-          <text dy="20"><textPath href="#ribbon-path" startOffset="11%">PLOTTER HUB</textPath></text>
-          </g>
-        </svg>
-      </div>
       <section class="featured-panel" aria-label="Selected plot preview">
         <div id="featured-preview" class="featured-preview">
           <div class="featured-empty">Drop an SVG to begin</div>
@@ -638,7 +621,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__";
+    s.src = "/static/app.js?v=__ASSET_VERSION__-ui7";
       document.body.appendChild(s);
     });
   </script>
