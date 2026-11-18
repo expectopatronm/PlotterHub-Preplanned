@@ -278,26 +278,28 @@
     </div>
   </div>
 
-  <div class="app-shell ribbon-layout">
-    <div class="brand-ribbon" aria-hidden="true">
-      <svg viewBox="0 0 150 900" preserveAspectRatio="none">
-        <path id="ribbon-path" d="M34 -35 C142 105 12 248 116 392 C12 536 142 680 34 935" />
-        <text><textPath href="#ribbon-path" startOffset="2%">PLOTTER HUB · PLOTTER HUB · PLOTTER HUB</textPath></text>
-      </svg>
-    </div>
-
-  <main>
-    <div class="dashboard-grid">
-    <section id="queue-section" class="plot-deck">
-      <div class="plot-deck-heading">
-        <span class="panel-kicker">Plot preview</span>
-        <span class="queue-note">Inspect and configure the selected job</span>
+  <main class="control-page">
+    <div class="studio-frame">
+      <div class="brand-ribbon" aria-hidden="true">
+        <svg viewBox="0 0 170 900" preserveAspectRatio="none">
+          <path id="ribbon-path" d="M38 -35 C158 105 14 248 132 392 C14 536 158 680 38 935" />
+          <text><textPath href="#ribbon-path" startOffset="2%">PLOTTER HUB · PLOTTER HUB · PLOTTER HUB</textPath></text>
+        </svg>
       </div>
-      <div id="queue-list"></div>
-      <div id="queue-empty" class="muted empty-hint" data-i18n="queue.empty">Drop an SVG to get started.</div>
-    </section>
 
-    <aside class="command-column">
+      <section class="featured-panel" aria-label="Selected plot preview">
+        <div id="featured-preview" class="featured-preview">
+          <div class="featured-empty">Drop an SVG to begin</div>
+        </div>
+        <div class="featured-metrics">
+          <div><span>Pen down</span><strong id="featured-pendown">—</strong></div>
+          <div><span>Pen lifts</span><strong id="featured-lifts">—</strong></div>
+          <div><span>Speed</span><strong id="featured-speed">—</strong></div>
+          <div><span>Acceleration</span><strong id="featured-acceleration">—</strong></div>
+        </div>
+      </section>
+
+      <aside class="command-column">
     <section id="upload-section" class="control-panel upload-panel">
       <div class="panel-heading">
         <span class="panel-kicker">New drawing</span>
@@ -325,9 +327,13 @@
     </div>
 
     <section id="queue-controls" class="control-panel machine-panel" hidden>
+      <div class="active-summary">
+        <span id="active-summary-status" class="active-summary-status">Queued</span>
+        <strong id="active-summary-title">READY TO PLOT</strong>
+        <span id="active-summary-file"></span>
+      </div>
       <div class="panel-heading">
         <span class="panel-kicker">Machine control</span>
-        <strong>ACTIVE JOB</strong>
       </div>
       <div class="actions">
         <button id="plot-btn" class="primary" data-i18n="controls.plot">Plot</button>
@@ -344,10 +350,18 @@
       </div>
       <div id="top-message" class="muted"></div>
     </section>
-    </aside>
+      </aside>
     </div>
+
+    <section id="queue-section" class="job-settings">
+      <div class="job-settings-heading">
+        <div><span class="panel-kicker">Queue and job setup</span><h2>PLOT SETTINGS</h2></div>
+        <span class="queue-note">Layers, page, speed and transform</span>
+      </div>
+      <div id="queue-list"></div>
+      <div id="queue-empty" class="muted empty-hint" data-i18n="queue.empty">Drop an SVG to get started.</div>
+    </section>
   </main>
-  </div>
 
   <!-- Card template for one queue job -->
   <template id="job-card-template">

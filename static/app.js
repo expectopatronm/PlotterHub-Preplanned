@@ -18,6 +18,14 @@ const cancelBtn = $("cancel-btn");
 const jobCardTemplate = $("job-card-template");
 const queueProgress = $("queue-progress");
 const queueCount = $("queue-count");
+const featuredPreview = $("featured-preview");
+const featuredPendown = $("featured-pendown");
+const featuredLifts = $("featured-lifts");
+const featuredSpeed = $("featured-speed");
+const featuredAcceleration = $("featured-acceleration");
+const activeSummaryStatus = $("active-summary-status");
+const activeSummaryTitle = $("active-summary-title");
+const activeSummaryFile = $("active-summary-file");
 const plannerToken = $("planner-token");
 const plannerHint = $("planner-hint");
 const LOCAL_PLANNER_URL = "http://127.0.0.1:38473";
@@ -411,6 +419,38 @@ function renderQueue() {
   queueEmpty.hidden = serverState.queue.length > 0;
   queueControls.hidden = serverState.queue.length === 0;
   queueCount.textContent = String(serverState.queue.length);
+  renderFeaturedJob();
+}
+
+function renderFeaturedJob() {
+  const job = serverState.queue.find((item) => item.job_id === serverState.active_id)
+    || serverState.queue[0];
+  if (!job) {
+    featuredPreview.innerHTML = '<div class="featured-empty">Drop an SVG to begin</div>';
+    featuredPendown.textContent = "—";
+    featuredLifts.textContent = "—";
+    featuredSpeed.textContent = "—";
+    featuredAcceleration.textContent = "—";
+    return;
+  }
+
+  const card = cardEls.get(job.job_id);
+  const source = card?.querySelector(".svg-preview");
+  if (source?.dataset.rendered) {
+    featuredPreview.innerHTML = source.innerHTML;
+    featuredPreview.classList.toggle("preplanned", !!job.preplanned);
+  } else {
+    featuredPreview.innerHTML = '<div class="featured-empty">Preparing preview…</div>';
+  }
+  featuredPendown.textContent = job.distance_pendown_m != null
+    ? `${job.distance_pendown_m.toFixed(2)} m` : "—";
+  featuredLifts.textContent = job.pen_lifts != null
+    ? Number(job.pen_lifts).toLocaleString() : "—";
+  featuredSpeed.textContent = `${job.speed_pendown} / ${job.speed_penup}`;
+  featuredAcceleration.textContent = String(job.acceleration);
+  activeSummaryStatus.textContent = statusLabel(job.status);
+  activeSummaryTitle.textContent = job.status === "plotting" ? "NOW PLOTTING" : statusLabel(job.status).toUpperCase();
+  activeSummaryFile.textContent = job.filename || "";
 }
 
 function createCardForJob(job) {
@@ -850,6 +890,7 @@ function renderPreview(card, job) {
   card.querySelector(".preview-paper-name").textContent = job.paper_name || "";
   updatePreviewTransform(card, job);
   syncPreviewLayers(card, job);
+  renderFeaturedJob();
 }
 
 function dispatchValueChange(el) {
