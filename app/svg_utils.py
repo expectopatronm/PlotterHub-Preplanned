@@ -38,6 +38,22 @@ def parse_dim_to_mm(s: str) -> float | None:
     return None
 
 
+def set_plob_resume_distance(path: Path, target_mm: float) -> float:
+    """Set a paused PLOB's pen-down resume distance and return the old value."""
+    data = path.read_bytes()
+    pattern = re.compile(rb'(<plotdata\b[^>]*\bpause_dist=")(-?\d+)(")')
+    match = pattern.search(data)
+    if match is None:
+        raise ValueError("No resume data")
+    old_mm = int(match.group(2)) / 1000.0
+    target_um = round(max(0.0, target_mm) * 1000)
+    updated = data[:match.start(2)] + str(target_um).encode() + data[match.end(2):]
+    temp = path.with_name(f"{path.name}.tmp")
+    temp.write_bytes(updated)
+    temp.replace(path)
+    return old_mm
+
+
 def _top_level_layers(root):
     return [g for g in root if g.tag == LAYER_TAG and g.get(GROUPMODE_ATTR) == "layer"]
 

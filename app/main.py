@@ -220,6 +220,10 @@ class SettingsUpdate(BaseModel):
     display_unit: Literal["mm", "cm", "in"] | None = None
 
 
+class ResumeDistanceUpdate(BaseModel):
+    target_pendown_mm: float = Field(ge=0)
+
+
 # Numeric job fields that get clamped on create/update. Out-of-range values
 # are silently corrected to the nearest bound rather than 400'd — a slider
 # overshoot or stale client default shouldn't break the request, the user
@@ -835,6 +839,23 @@ def resume_queue():
     except RuntimeError as e:
         raise _worker_error(e)
     return {"ok": True}
+
+
+@app.post("/queue/resume-distance")
+def update_resume_distance(req: ResumeDistanceUpdate):
+    job = state.active_job()
+    if job is None or job["status"] != "paused" or not job.get("resume_path"):
+        raise _coded(409, "no_resume_data")
+    path = Path(job["resume_path"])
+    try:
+        old_mm = svg_utils.set_plob_resume_distance(path, req.target_pendown_mm)
+    except (OSError, ValueError) as e:
+        raise _worker_error(RuntimeError(str(e)))
+    if req.target_pendown_mm > old_mm:
+        svg_utils.set_plob_resume_distance(path, old_mm)
+        raise _coded(400, "resume_distance_forward")
+    return {"ok": True, "old_pendown_mm": old_mm,
+            "target_pendown_mm": req.target_pendown_mm}
 
 
 @app.post("/queue/continue")
