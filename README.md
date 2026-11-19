@@ -83,6 +83,15 @@ that same clock changes to **Cooling** and counts down the three-minute break;
 after auto-resume it returns to the next-rest countdown. The clock hands track
 the same remaining time as the numeric display.
 
+Automatic rests keep the same USB session open so the XY motors retain their
+holding state and the resumed run uses the same physical coordinate frame. The
+motor state is checked again before motion resumes; if either motor lost power,
+the job remains paused instead of risking an offset drawing. Each rest is also
+a maintenance checkpoint: completed driver/digest objects and preview caches
+are released, Python garbage collection runs, and Linux is asked to return
+unused heap pages. The resulting resident-memory value is written to the
+service log for long-run monitoring.
+
 <p align="center">
   <img src="docs/images/servo-rest-cycle.gif" width="760" alt="The Plotter Hub control bar counts down to the next servo rest, waits for a pen lift, then shows the remaining cooling time before automatic resume.">
   <br><em>Documentation simulation of the sequential Next rest, Rest pending, and Cooling states.</em>

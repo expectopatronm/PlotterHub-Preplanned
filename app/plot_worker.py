@@ -1,3 +1,5 @@
+import ctypes
+import gc
 import hashlib
 import json
 import logging
@@ -58,12 +60,64 @@ _auto_rest_requested = threading.Event()
 
 _preview_cache: "OrderedDict[str, dict]" = OrderedDict()
 _PREVIEW_CACHE_MAX = 20
+_preview_cache_lock = threading.Lock()
 # Preview is CPU-heavy (pyaxidraw simulation). The plot worker AND the plan
 # queue both call _run_preview; this lock guarantees only one preview
 # subprocess at a time so they don't fight over cores on the Pi.
 _preview_lock = threading.Lock()
 
 _UPLOAD_DIR_LAZY: Path | None = None
+
+
+class _PlotterPort:
+    """Keep one USB session alive across short automatic servo rests."""
+
+    def __init__(self) -> None:
+        self.port = None
+
+    def open(self):
+        if self.port is None:
+            self.port = ebb_serial.openPort()
+            if self.port is None:
+                raise RuntimeError("Could not connect to the plotter")
+        return self.port
+
+    def close(self) -> None:
+        if self.port is None:
+            return
+        try:
+            ebb_serial.closePort(self.port)
+        finally:
+            self.port = None
+
+    def motor_state(self) -> tuple[int, int] | None:
+        if self.port is None:
+            return None
+        try:
+            return ebb_motion.query_enable_motors(self.port, verbose=False)
+        except Exception:
+            log.exception("could not verify XY motor holding state")
+            return None
+
+
+def _maintenance_checkpoint(job_id: str, reason: str) -> None:
+    """Release large run artifacts at a safe, pen-up checkpoint."""
+    with _preview_cache_lock:
+        _preview_cache.clear()
+    collected = gc.collect()
+    if sys.platform.startswith("linux"):
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (AttributeError, OSError):
+            pass
+    try:
+        page_size = int(Path("/proc/self/statm").read_text().split()[1])
+        rss_mb = page_size * 4096 / (1024 * 1024)
+        log.info("maintenance checkpoint job=%s reason=%s collected=%s rss=%.1fMiB",
+                 job_id, reason, collected, rss_mb)
+    except (OSError, ValueError, IndexError):
+        log.info("maintenance checkpoint job=%s reason=%s collected=%s",
+                 job_id, reason, collected)
 
 
 def _uploads() -> Path:
@@ -105,17 +159,19 @@ def _preview_cache_key(svg_path: Path, layer_indices: list[int], job: dict) -> s
 
 
 def _preview_cache_get(key: str) -> dict | None:
-    if key in _preview_cache:
-        _preview_cache.move_to_end(key)
-        return dict(_preview_cache[key])
-    return None
+    with _preview_cache_lock:
+        if key in _preview_cache:
+            _preview_cache.move_to_end(key)
+            return dict(_preview_cache[key])
+        return None
 
 
 def _preview_cache_put(key: str, value: dict) -> None:
-    _preview_cache[key] = dict(value)
-    _preview_cache.move_to_end(key)
-    while len(_preview_cache) > _PREVIEW_CACHE_MAX:
-        _preview_cache.popitem(last=False)
+    with _preview_cache_lock:
+        _preview_cache[key] = dict(value)
+        _preview_cache.move_to_end(key)
+        while len(_preview_cache) > _PREVIEW_CACHE_MAX:
+            _preview_cache.popitem(last=False)
 
 
 # Background polling -------------------------------------------------------
@@ -298,11 +354,15 @@ class TracedAxiDraw(axidraw.AxiDraw):
             state.update_plot_trace(self._trace_job_id, distance)
 
 def _run_stage(current_svg: Path, mode: str, job: dict,
-               stage: dict | None = None) -> tuple[int, str]:
+               stage: dict | None = None, port=None) -> tuple[int, str]:
     global _current_ad
     ad = TracedAxiDraw()
     try:
         ad.plot_setup(str(current_svg))
+        if port is not None:
+            # An external serial object tells pyaxidraw to keep the USB
+            # session and XY holding state intact when plot_run exits.
+            ad.options.port = port
         ad.options.mode = mode
         ad.options.model = config.PLOTTER_MODEL
         # Per-stage speeds (a layer override resolved in _run_job) fall back to
@@ -334,10 +394,11 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
         return ad.plot_status.stopped, output_svg
     finally:
         _stop_position_poll()
-        try:
-            ad.disconnect()
-        except Exception:
-            pass
+        if port is None:
+            try:
+                ad.disconnect()
+            except Exception:
+                pass
         _current_ad = None
 
 
@@ -929,6 +990,16 @@ def _run_job(job_id: str) -> None:
 
 
 def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
+    plotter_port = _PlotterPort()
+    try:
+        _run_staged_loop_inner(job_id, svg_path, first_mode, plotter_port)
+    finally:
+        plotter_port.close()
+        _maintenance_checkpoint(job_id, "job-run-end")
+
+
+def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
+                           plotter_port: _PlotterPort) -> None:
     mode = first_mode
     while True:
         job = state.get_job(job_id)
@@ -971,7 +1042,8 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                          resume_position_y_mm=None)
 
         try:
-            stopped, output_svg = _run_stage(current_svg, mode, job, stage)
+            stopped, output_svg = _run_stage(
+                current_svg, mode, job, stage, plotter_port.open())
         except IndexError:
             log.warning("plotink IndexError; treating as plotter-not-ready")
             state.update_job(job_id, status="failed",
@@ -983,6 +1055,7 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
         if stopped in _PAUSED_CODES:
             resume_path = svg_path.with_name(f"{job['svg_id']}.s{i}.resume.svg")
             resume_path.write_text(output_svg, encoding="utf-8")
+            del output_svg
             if _cancel_flag.is_set():
                 _auto_rest_requested.clear()
                 _cancel_flag.clear()
@@ -990,7 +1063,8 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                                  servo_rest_due_at=None, servo_rest_until=None,
                                  pause_reason=None)
                 try:
-                    _run_stage(resume_path, "res_home", job, stage)
+                    _run_stage(resume_path, "res_home", job, stage,
+                               plotter_port.open())
                 except Exception:
                     log.exception("res_home failed")
                 state.update_job(job_id, status="cancelled", resume_path=None,
@@ -1006,13 +1080,21 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
             if automatic_rest:
                 rest_until = time.monotonic() + _AUTO_REST_DURATION_S
                 rest_until_epoch = time.time() + _AUTO_REST_DURATION_S
+                held_motor_state = plotter_port.motor_state()
                 log.info("automatic servo rest for %ss", _AUTO_REST_DURATION_S)
+                checkpoint_reason = "servo-rest"
+            else:
+                # Manual pauses may be arbitrarily long. Release the USB
+                # handle so the physical resume button can be polled normally.
+                plotter_port.close()
+                checkpoint_reason = "manual-pause"
             state.update_job(job_id, status="paused", resume_path=str(resume_path),
                              resume_position_y_mm=resume_y, servo_rest_due_at=None,
                              servo_rest_until=rest_until_epoch,
                              pause_reason="servo_rest" if automatic_rest else "manual")
             if not automatic_rest:
                 _start_button_poll(job_id)
+            _maintenance_checkpoint(job_id, checkpoint_reason)
             # Wait for either resume or cancel via /resume or /cancel
             # We poll the status: when it flips to plotting, continue the loop.
             # When it flips to homing/cancelled, exit.
@@ -1023,6 +1105,18 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                 st = current["status"]
                 if (st == "paused" and rest_until is not None
                         and time.monotonic() >= rest_until):
+                    current_motor_state = plotter_port.motor_state()
+                    if (held_motor_state is None or current_motor_state != held_motor_state
+                            or 0 in current_motor_state):
+                        log.error("automatic resume blocked: XY motor state changed "
+                                  "from %s to %s", held_motor_state,
+                                  current_motor_state)
+                        rest_until = None
+                        plotter_port.close()
+                        state.update_job(job_id, servo_rest_until=None,
+                                         pause_reason="manual")
+                        _start_button_poll(job_id)
+                        continue
                     state.update_job(job_id, status="plotting", servo_rest_until=None,
                                      pause_reason=None)
                     continue
@@ -1036,7 +1130,8 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                         return
                     # homing
                     try:
-                        _run_stage(Path(current["resume_path"]), "res_home", job, stage)
+                        _run_stage(Path(current["resume_path"]), "res_home", job, stage,
+                                   plotter_port.open())
                     except Exception:
                         log.exception("res_home failed")
                     state.update_job(job_id, status="cancelled", resume_path=None,
@@ -1062,6 +1157,8 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
 
         if next_i < len(new_stages):
             if job.get("pause_between_layers", True) and len(new_stages) > 1:
+                plotter_port.close()
+                _maintenance_checkpoint(job_id, "stage-boundary")
                 state.update_job(job_id, status="awaiting_pen_change")
                 _start_button_poll(job_id)
                 while True:
