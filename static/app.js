@@ -24,6 +24,10 @@ const featuredPanel = featuredPreview.closest(".featured-panel");
 const cameraView = $("camera-view");
 const cameraFeed = $("camera-feed");
 const cameraMessage = $("camera-message");
+const cameraRetry = $("camera-retry");
+const cameraSizeToggle = $("camera-size-toggle");
+const featuredBody = cameraView.closest(".featured-body");
+let cameraRequestId = 0;
 const servoRestStatus = $("servo-rest-status");
 const servoRestLabel = $("servo-rest-label");
 const servoRestCountdown = $("servo-rest-countdown");
@@ -605,15 +609,24 @@ function setCameraMessage(title, detail) {
 }
 
 function stopCameraFeed() {
+  cameraRequestId += 1;
   cameraFeed.removeAttribute("src");
   cameraFeed.hidden = true;
 }
 
 async function refreshCamera() {
+  if (!featuredBody.classList.contains("camera-expanded")) {
+    stopCameraFeed();
+    cameraView.classList.remove("available");
+    setCameraMessage("Camera off", "Maximize to start the live view.");
+    return;
+  }
   setCameraMessage("Checking camera…", "Looking for a CSI or USB camera.");
+  const requestId = ++cameraRequestId;
   try {
     const response = await fetch("/camera/status", { cache: "no-store" });
     const info = await response.json();
+    if (requestId !== cameraRequestId || !featuredBody.classList.contains("camera-expanded")) return;
     cameraView.classList.toggle("available", !!info.available);
     if (!info.available) {
       stopCameraFeed();
@@ -624,10 +637,31 @@ async function refreshCamera() {
     cameraFeed.src = `/camera/stream?t=${Date.now()}`;
     setCameraMessage("Starting live view…", info.name);
   } catch {
+    if (requestId !== cameraRequestId) return;
     setCameraMessage("Camera unavailable", "PlotterHub could not start the live view.");
   }
 }
-$("camera-retry").addEventListener("click", (event) => { event.stopPropagation(); refreshCamera(); });
+cameraRetry.addEventListener("click", (event) => { event.stopPropagation(); refreshCamera(); });
+function setCameraExpanded(expanded) {
+  featuredBody.classList.toggle("camera-expanded", expanded);
+  cameraRetry.hidden = !expanded;
+  cameraSizeToggle.textContent = expanded ? "Minimize" : "Maximize";
+  cameraSizeToggle.setAttribute("aria-expanded", String(expanded));
+  cameraSizeToggle.setAttribute("aria-label", `${expanded ? "Minimize" : "Maximize"} camera view`);
+  localStorage.setItem("plotterhub-camera-expanded", String(expanded));
+  if (expanded) refreshCamera();
+  else {
+    stopCameraFeed();
+    cameraView.classList.remove("available");
+    setCameraMessage("Camera off", "Maximize to start the live view.");
+  }
+}
+
+cameraSizeToggle.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setCameraExpanded(!featuredBody.classList.contains("camera-expanded"));
+});
+setCameraExpanded(localStorage.getItem("plotterhub-camera-expanded") === "true");
 cameraFeed.addEventListener("load", () => { cameraMessage.hidden = true; });
 cameraFeed.addEventListener("error", () => {
   stopCameraFeed();
@@ -635,9 +669,8 @@ cameraFeed.addEventListener("error", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopCameraFeed();
-  else refreshCamera();
+  else if (featuredBody.classList.contains("camera-expanded")) refreshCamera();
 });
-refreshCamera();
 
 function formatRestCountdown(seconds) {
   const safe = Math.max(0, Math.ceil(seconds));

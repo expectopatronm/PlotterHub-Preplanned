@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk15" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk16" />
 </head>
 <body>
   <header class="site-header">
@@ -357,7 +357,13 @@
             <img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing" />
           </div>
           <aside id="camera-view" class="camera-mini" aria-label="Live plotter camera">
-            <header><span><i class="camera-dot" aria-hidden="true"></i>Camera</span><button id="camera-retry" type="button">Retry</button></header>
+            <header>
+              <span><i class="camera-dot" aria-hidden="true"></i>Camera</span>
+              <div class="camera-actions">
+                <button id="camera-retry" type="button">Retry</button>
+                <button id="camera-size-toggle" type="button" aria-expanded="false" aria-label="Maximize camera view">Maximize</button>
+              </div>
+            </header>
             <div class="camera-stage">
               <img id="camera-feed" alt="Live view of the plotter" hidden />
               <div id="camera-message" class="camera-message">
@@ -733,7 +739,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk15";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk16";
       document.body.appendChild(s);
     });
   </script>
