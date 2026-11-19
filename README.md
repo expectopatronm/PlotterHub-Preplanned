@@ -72,6 +72,15 @@ Highlights added by this fork:
 - A paused plot can safely adopt new pen-down speed, pen-up speed, and acceleration values before resuming.
 - Large uploads stream to disk rather than being duplicated in Raspberry Pi memory.
 
+### Live camera view
+
+The Control Desk's main preview can switch between **Drawing** and **Camera**.
+Camera capture starts only while the live view is selected and stops when the
+tab is hidden or the drawing view is restored. PlotterHub detects Raspberry Pi
+CSI cameras and USB V4L2 webcams, serving an 8 fps, 960 × 540 MJPEG feed to keep
+CPU and network use bounded. If no camera is detected, the same panel provides
+a retry control without starting a capture process.
+
 ### Long plots: servo rests and restart positioning
 
 Each job has a **Servo rest interval** under **Job Options**. Choose Off, 15,

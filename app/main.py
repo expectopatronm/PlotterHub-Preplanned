@@ -14,11 +14,11 @@ from fastapi import (
     Depends, FastAPI, File, Form, Header, HTTPException,
     UploadFile, WebSocket, WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from . import config, optimize_queue, plan_queue, plot_worker, state, svg_utils, updates
+from . import camera, config, optimize_queue, plan_queue, plot_worker, state, svg_utils, updates
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -105,6 +105,27 @@ def index():
 @app.get("/plot-trace")
 def plot_trace():
     return state.plot_trace_snapshot()
+
+
+@app.get("/camera/status")
+def camera_status():
+    return camera.camera_info()
+
+
+@app.get("/camera/stream")
+def camera_stream():
+    info = camera.camera_info()
+    if not info["available"]:
+        raise HTTPException(503, "Camera not detected")
+    try:
+        stream = camera.mjpeg_stream(info)
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from error
+    return StreamingResponse(
+        stream,
+        media_type="multipart/x-mixed-replace; boundary=frame",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 # SVG storage -------------------------------------------------------------
