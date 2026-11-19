@@ -49,6 +49,12 @@ _position_thread: threading.Thread | None = None
 _stop_position = threading.Event()
 _POSITION_POLL_INTERVAL_S = 0.1
 
+# Standard servos power down 60 seconds after motion stops. A three-minute
+# pause therefore gives the pen-lift servo about two full minutes unpowered.
+_AUTO_REST_INTERVAL_S = 30 * 60
+_AUTO_REST_DURATION_S = 3 * 60
+_auto_rest_requested = threading.Event()
+
 _preview_cache: "OrderedDict[str, dict]" = OrderedDict()
 _PREVIEW_CACHE_MAX = 20
 # Preview is CPU-heavy (pyaxidraw simulation). The plot worker AND the plan
@@ -133,6 +139,12 @@ def _position_poll_loop() -> None:
                         state.emit_position(x_in * 25.4, y_in * 25.4, pen_down,
                                             ad._position_job_id, paper_x, paper_y)
                         last = key
+                rest_deadline = getattr(ad, "_auto_rest_deadline", None)
+                if (rest_deadline is not None and time.monotonic() >= rest_deadline
+                        and not _auto_rest_requested.is_set()
+                        and not state.pause_at_pen_up_pending()):
+                    _auto_rest_requested.set()
+                    state.set_pause_at_pen_up_pending(True)
                 if z_up is True and state.pause_at_pen_up_pending():
                     state.set_pause_at_pen_up_pending(False)
                     try:
@@ -297,6 +309,7 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
         if stage is not None and mode in ("plot", "res_plot"):
             ad._trace_job_id = job["job_id"]
             ad._trace_reset = mode == "plot" and job.get("current_stage_index", 0) == 0
+            ad._auto_rest_deadline = time.monotonic() + _AUTO_REST_INTERVAL_S
         _current_ad = ad
         _start_position_poll()
         output_svg = ad.plot_run(output=True)
@@ -948,6 +961,7 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
             resume_path = svg_path.with_name(f"{job['svg_id']}.s{i}.resume.svg")
             resume_path.write_text(output_svg, encoding="utf-8")
             if _cancel_flag.is_set():
+                _auto_rest_requested.clear()
                 _cancel_flag.clear()
                 state.update_job(job_id, status="homing", resume_path=str(resume_path))
                 try:
@@ -956,8 +970,15 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                     log.exception("res_home failed")
                 state.update_job(job_id, status="cancelled", resume_path=None)
                 return
+            automatic_rest = _auto_rest_requested.is_set()
+            _auto_rest_requested.clear()
             state.update_job(job_id, status="paused", resume_path=str(resume_path))
-            _start_button_poll(job_id)
+            rest_until = None
+            if automatic_rest:
+                rest_until = time.monotonic() + _AUTO_REST_DURATION_S
+                log.info("automatic servo rest for %ss", _AUTO_REST_DURATION_S)
+            else:
+                _start_button_poll(job_id)
             # Wait for either resume or cancel via /resume or /cancel
             # We poll the status: when it flips to plotting, continue the loop.
             # When it flips to homing/cancelled, exit.
@@ -966,6 +987,10 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                 if current is None:
                     return
                 st = current["status"]
+                if (st == "paused" and rest_until is not None
+                        and time.monotonic() >= rest_until):
+                    state.update_job(job_id, status="plotting")
+                    continue
                 if st == "plotting":
                     _stop_button_poll()
                     mode = "res_plot"
