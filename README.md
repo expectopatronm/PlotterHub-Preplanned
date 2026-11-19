@@ -154,7 +154,8 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 - Live pencil cursor and orange completed-stroke overlay on the preview. For
   locally preplanned PLOBs, the browser reconstructs the trace in a Web Worker;
   the Pi retains and streams only scalar distance and position telemetry.
-- Animated next-rest / cooling countdown in the active-job control bar
+- Single-hand lift gauge for the next servo rest; it advances from live lift
+  telemetry and becomes a cooling-progress dial during the three-minute rest
 - UI Pause / Resume / Cancel — cancel returns to origin via `res_home`
 - Zoomable, pannable job preview with a draggable restart line for choosing
   where a supported top-to-bottom preplanned plot resumes

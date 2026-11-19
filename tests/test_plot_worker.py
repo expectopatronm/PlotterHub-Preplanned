@@ -106,7 +106,8 @@ class LiftCounterTests(unittest.TestCase):
             "servo_lifts_since_rest": 0,
         }
 
-        with patch.object(plot_worker.state, "update_job") as update:
+        with (patch.object(plot_worker.state, "update_job") as update,
+              patch.object(plot_worker.state, "emit_servo_lifts") as emit):
             plot_worker._install_lift_counter(ad, job)
             for _ in range(3):
                 pen.phys.z_up = False
@@ -115,6 +116,11 @@ class LiftCounterTests(unittest.TestCase):
         self.assertEqual(ad._servo_lifts_since_rest, 3)
         ad.transmit_pause_request.assert_called_once_with()
         update.assert_called_once_with("job", servo_lifts_since_rest=3)
+        self.assertEqual(emit.call_args_list, [
+            unittest.mock.call("job", 1),
+            unittest.mock.call("job", 2),
+            unittest.mock.call("job", 3),
+        ])
 
     def test_does_not_count_redundant_raise_command(self):
         pen = SimpleNamespace(phys=SimpleNamespace(z_up=True))

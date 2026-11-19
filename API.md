@@ -369,6 +369,7 @@ coalesced scalar trace-progress tick:
 ```jsonc
 { "type": "position", "x_mm": 123.4, "y_mm": 56.7, "pen_down": true }
 { "type": "plot_trace", "job_id": "abc12345", "revision": 2, "distance": 82.4 }
+{ "type": "servo_lifts", "job_id": "abc12345", "count": 381 }
 ```
 
 Clients should switch on `type` and treat unknown types as forward-compat noise.

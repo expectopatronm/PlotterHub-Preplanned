@@ -713,11 +713,9 @@ function formatRestCountdown(seconds) {
   return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
 }
 
-function updateRestClockHands(seconds) {
-  const remaining = Math.max(0, seconds);
-  servoRestStatus.style.setProperty("--rest-hour-angle", `${(remaining / 43200) * 360}deg`);
-  servoRestStatus.style.setProperty("--rest-minute-angle", `${(remaining / 3600) * 360}deg`);
-  servoRestStatus.style.setProperty("--rest-second-angle", `${(remaining % 60) * 6}deg`);
+function updateRestLiftHand(progress) {
+  const bounded = Math.max(0, Math.min(1, progress || 0));
+  servoRestStatus.style.setProperty("--rest-lift-angle", `${bounded * 360}deg`);
 }
 
 function renderServoRestStatus() {
@@ -731,17 +729,22 @@ function renderServoRestStatus() {
   let mode = "";
 
   if (active?.status === "plotting" && active.servo_rest_lift_interval > 0) {
+    const interval = active.servo_rest_lift_interval;
+    const completed = Math.max(0, active.servo_lifts_since_rest || 0);
     const remaining = Math.max(0,
-      active.servo_rest_lift_interval - (active.servo_lifts_since_rest || 0));
+      interval - completed);
     label = remaining ? "Next rest" : "Rest pending";
     note = remaining ? "Servo lift budget" : "Pausing safely";
     mode = remaining ? "" : "pending";
     servoRestCountdown.textContent = `${remaining.toLocaleString()} lifts`;
+    updateRestLiftHand(completed / interval);
   } else if (active?.status === "paused" && active.pause_reason === "servo_rest" && active.servo_rest_until) {
     seconds = active.servo_rest_until - now;
     label = "Cooling";
     note = "Auto resume enabled";
     mode = "cooling";
+    const duration = active.servo_rest_duration_seconds || 180;
+    updateRestLiftHand(1 - seconds / duration);
   }
 
   const visible = seconds != null || (active?.status === "plotting" && active.servo_rest_lift_interval > 0);
@@ -751,7 +754,6 @@ function renderServoRestStatus() {
   servoRestLabel.textContent = label;
   if (seconds != null) servoRestCountdown.textContent = formatRestCountdown(seconds);
   servoRestNote.textContent = note;
-  if (seconds != null) updateRestClockHands(seconds);
   servoRestStatus.setAttribute("aria-label", `${label}: ${servoRestCountdown.textContent}. ${note}`);
 }
 
@@ -2779,6 +2781,11 @@ function connectWs() {
       if (status?.job_id !== msg.job_id || status.revision !== msg.revision || !status.distances.length) return;
       status.distances[status.distances.length - 1] = msg.distance;
       syncPlotTrace(status);
+    } else if (msg.type === "servo_lifts") {
+      const job = serverState.queue.find((item) => item.job_id === msg.job_id);
+      if (!job) return;
+      job.servo_lifts_since_rest = msg.count;
+      renderServoRestStatus();
     }
   };
   ws.onclose = () => { setConnection(false); setTimeout(connectWs, 2000); };

@@ -479,6 +479,14 @@ def emit_position(x_mm: float, y_mm: float, pen_down: bool, job_id: str,
     _enqueue_event(payload, "position")
 
 
+def emit_servo_lifts(job_id: str, count: int) -> None:
+    """Publish the latest lift count without persisting or queuing every lift."""
+    if job_id != _active_id:
+        return
+    _enqueue_event({"type": "servo_lifts", "job_id": job_id, "count": count},
+                   "servo_lifts")
+
+
 def clear_last_pen_position() -> None:
     global _last_pen_position
     if _last_pen_position is None:

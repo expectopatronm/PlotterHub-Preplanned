@@ -376,6 +376,7 @@ def _install_lift_counter(ad: TracedAxiDraw, job: dict) -> None:
 
         ad._servo_lifts_since_rest += 1
         count = ad._servo_lifts_since_rest
+        state.emit_servo_lifts(job["job_id"], count)
         if (count >= interval and not _auto_rest_requested.is_set()
                 and not state.pause_at_pen_up_pending()):
             _auto_rest_requested.set()
@@ -1129,6 +1130,8 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
             state.update_job(job_id, status="paused", resume_path=str(resume_path),
                              resume_position_y_mm=resume_y,
                              servo_rest_until=rest_until_epoch,
+                             servo_rest_duration_seconds=(
+                                 _AUTO_REST_DURATION_S if automatic_rest else None),
                              pause_reason="servo_rest" if automatic_rest else "manual",
                              **({"servo_lifts_since_rest": 0} if automatic_rest else {}))
             if not automatic_rest:

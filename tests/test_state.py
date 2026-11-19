@@ -31,5 +31,24 @@ class PlotTraceTelemetryTests(unittest.TestCase):
         self.assertEqual(state.plot_trace_snapshot()["job_id"], "second")
 
 
+class ServoLiftTelemetryTests(unittest.TestCase):
+    def test_coalesces_latest_count_for_active_job(self):
+        with (patch.object(state, "_active_id", "job"),
+              patch.object(state, "_enqueue_event") as enqueue):
+            state.emit_servo_lifts("job", 42)
+
+        enqueue.assert_called_once_with(
+            {"type": "servo_lifts", "job_id": "job", "count": 42},
+            "servo_lifts",
+        )
+
+    def test_ignores_inactive_job(self):
+        with (patch.object(state, "_active_id", "other"),
+              patch.object(state, "_enqueue_event") as enqueue):
+            state.emit_servo_lifts("job", 42)
+
+        enqueue.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
