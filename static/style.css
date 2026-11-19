@@ -742,9 +742,9 @@ button:disabled { opacity: .45; cursor: default; }
 .connection-mark { width: 1.5vw; aspect-ratio: 1; border-radius: 50%; background: #907e70; border: 2px solid; }
 .online .connection-mark { background: #24731b; }
 .desk-header-title { font: 400 1.5vw system-ui,sans-serif; }
-.system-metrics { align-self: stretch; display: grid; grid-template-columns: repeat(3,6.2em); align-items: center; column-gap: .9em; margin-left: auto; font: 600 clamp(15px,.9vw,19px)/1 DeskMono,monospace; white-space: nowrap; }
-.system-metrics span { display: grid; grid-template-columns: 3.2em 2.8em; align-items: baseline; column-gap: .2em; justify-content: center; }
-.system-metrics b { color: var(--wine); font-weight: 700; text-align: right; }
+.system-metrics { align-self: stretch; display: flex; align-items: center; gap: 1.8em; margin-left: auto; font: 600 clamp(15px,.9vw,19px)/1 DeskMono,monospace; white-space: nowrap; }
+.system-metrics span { display: inline-flex; align-items: baseline; gap: .35em; }
+.system-metrics b { min-width: 3ch; color: var(--wine); font-weight: 700; text-align: right; }
 .site-header #settings-btn { margin-left: auto; color: inherit; opacity: 1; border: 2px solid; border-radius: .8vw; padding: 0 1.25vw; height: 3.05vw; font-size: 1.55vw; gap: .7vw; }
 #settings-btn svg { width: 1.8vw; height: 1.8vw; }
 .control-page { padding: 0; max-width: none; }
