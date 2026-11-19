@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=simple
 Environment=PLOTTER_MODEL=2
-ExecStart=__WORKDIR__/venv/bin/python3 scripts/serve.py --port 80
+ExecStart=__WORKDIR__/venv/bin/python3 -m scripts.serve --port 80
 WorkingDirectory=__WORKDIR__
 User=__SERVICE_USER__
 Restart=on-failure
