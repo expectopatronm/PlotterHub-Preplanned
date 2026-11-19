@@ -585,7 +585,8 @@ function renderFeaturedJob() {
   }
   $("surface-name").textContent = job ? (cardEls.get(job.job_id)?.querySelector(".paper-size")?.selectedOptions[0]?.textContent || formatPaperLabel(job)) : "—";
   if (!job) {
-    featuredPreview.innerHTML = '<img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing">';
+    featuredPreview.replaceChildren();
+    featuredPreview.classList.remove("preplanned");
     activeSummaryStatus.hidden = true;
     activeSummaryTitle.textContent = "No active job";
     activeSummaryFile.textContent = "";
