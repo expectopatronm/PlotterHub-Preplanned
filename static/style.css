@@ -1177,6 +1177,7 @@ summary { cursor: pointer; }
   .queue-overview-details strong { font-size: 1.48vw; }
   .queue-overview-details small,#active-summary-file { font-size: 1.12vw; }
   #queue-controls {
+    --control-divider-height: clamp(72px,6.25vw,120px);
     display: grid;
     grid-template-columns: minmax(18rem,29.35vw) minmax(10rem,1fr) max-content;
     column-gap: 1.6vw;
@@ -1187,25 +1188,26 @@ summary { cursor: pointer; }
   #queue-controls:has(#servo-rest-status:not([hidden])) {
     grid-template-columns: minmax(18rem,29.35vw) max-content minmax(10rem,1fr) max-content;
   }
-  .active-summary { grid-column: 1; align-self: stretch; width: 100%; min-width: 0; column-gap: 1.55vw; }
+  .active-summary { grid-column: 1; align-self: center; width: 100%; height: var(--control-divider-height); min-width: 0; column-gap: 1.55vw; }
   .active-summary::before { display: flex; align-items: center; align-self: stretch; font-size: 3.58vw; }
   #active-summary-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 1.6vw/1.2 DeskSans,sans-serif; }
-  #queue-progress { grid-column: 2; width: 100%; min-width: 0; min-height: 3.95vw; gap: 1.75vw; padding-left: 1.6vw; border-left: 2px solid; }
+  #queue-progress { grid-column: 2; width: 100%; height: var(--control-divider-height); min-width: 0; gap: 1.75vw; padding-left: 1.6vw; border-left: 2px solid; }
   #queue-controls .actions { grid-column: 3; margin: 0; }
   #queue-controls:has(#servo-rest-status:not([hidden])) #queue-progress { grid-column: 3; }
   #queue-controls:has(#servo-rest-status:not([hidden])) .actions { grid-column: 4; }
   #queue-controls .servo-rest-status {
     grid-column: 2;
-    align-self: stretch;
+    align-self: center;
     align-content: center;
     justify-content: start;
+    height: var(--control-divider-height);
     padding: 0 0 0 1.6vw;
     border-inline: 0;
     border-left: 2px solid;
   }
   #top-message { grid-column: 1/-1; }
   .progress-percent { flex: 0 0 12.18vw; white-space: nowrap; font-size: 1.58vw; letter-spacing: .04em; }
-  #queue-controls .actions { gap: 1.55vw; padding-left: 1.7vw; border-left: 2px solid; min-height: 3.95vw; }
+  #queue-controls .actions { gap: 1.55vw; height: var(--control-divider-height); padding-left: 1.7vw; border-left: 2px solid; }
   #queue-controls .actions:has(#pause-btn:not([hidden])) :is(#pause-btn,#cancel-btn) { min-width: 10.15vw; height: 3.6vw; min-height: 0; }
   #queue-controls .actions:has(#pause-btn:not([hidden])) #cancel-btn { min-width: 10.5vw; }
 }
