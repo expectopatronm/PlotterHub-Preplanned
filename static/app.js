@@ -35,8 +35,6 @@ const servoRestNote = $("servo-rest-note");
 const activeSummaryStatus = $("active-summary-status");
 const activeSummaryTitle = $("active-summary-title");
 const activeSummaryFile = $("active-summary-file");
-const plannerToken = $("planner-token");
-const plannerCredentials = $("planner-credentials");
 const LOCAL_PLANNER_URL = "http://127.0.0.1:38473";
 
 function planningMode() {
@@ -44,9 +42,6 @@ function planningMode() {
 }
 
 function syncPlannerControls() {
-  const local = planningMode() === "local";
-  $("planner-config").hidden = !local;
-  if (!local && plannerCredentials.matches(":popover-open")) plannerCredentials.hidePopover();
   localStorage.setItem("plotterhub-planning-mode", planningMode());
 }
 
@@ -56,10 +51,6 @@ for (const radio of document.querySelectorAll("input[name='planning-mode']")) {
 const savedPlanningMode = localStorage.getItem("plotterhub-planning-mode");
 const savedPlanningRadio = document.querySelector(`input[name='planning-mode'][value='${savedPlanningMode}']`);
 if (savedPlanningRadio) savedPlanningRadio.checked = true;
-plannerToken.value = localStorage.getItem("plotterhub-planner-token") || "";
-plannerToken.addEventListener("change", () => {
-  localStorage.setItem("plotterhub-planner-token", plannerToken.value.trim());
-});
 syncPlannerControls();
 
 function statusLabel(key) {
@@ -218,23 +209,20 @@ async function uploadAndQueue(file) {
   try {
     let uploadFile = file;
     if (planningMode() === "local" && !/\.plob\.svg$/i.test(file.name)) {
-      const token = plannerToken.value.trim();
-      if (!token) {
-        plannerCredentials.showPopover();
-        plannerToken.focus();
-        throw new Error("Enter the token printed by tools\\start_planner.ps1.");
-      }
-      localStorage.setItem("plotterhub-planner-token", token);
       label.textContent = `Planning ${file.name} on this laptop…`;
-      const planned = await fetch(`${LOCAL_PLANNER_URL}/plan?model=${appSettings.plotter_model}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "X-PlotterHub-Planner-Token": token,
-          "X-Source-Filename": encodeURIComponent(file.name),
-        },
-        body: file,
-      });
+      let planned;
+      try {
+        planned = await fetch(`${LOCAL_PLANNER_URL}/plan?model=${appSettings.plotter_model}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "X-Source-Filename": encodeURIComponent(file.name),
+          },
+          body: file,
+        });
+      } catch {
+        throw new Error("Local planner is not running. Start tools\\start_planner.ps1 on this laptop.");
+      }
       if (!planned.ok) throw new Error(`Local planning failed: ${await readErr(planned)}`);
       const blob = await planned.blob();
       const outputName = file.name.replace(/\.svg$/i, "") + ".plob.svg";

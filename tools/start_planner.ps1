@@ -1,11 +1,13 @@
 [CmdletBinding()]
-param([int]$Port = 38473)
+param(
+    [int]$Port = 38473,
+    [string[]]$AllowedOrigin = @("http://my-raspi.local", "http://plotterhub.local")
+)
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $environment = Join-Path $repoRoot ".planner-venv"
 $environmentPython = Join-Path $environment "Scripts\python.exe"
-$tokenPath = Join-Path $repoRoot ".planner-token"
 
 if (-not (Test-Path -LiteralPath $environmentPython)) {
     $launcher = Get-Command py -ErrorAction SilentlyContinue
@@ -30,15 +32,13 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw "Could not install planner dependencies." }
 }
 
-if (-not (Test-Path -LiteralPath $tokenPath)) {
-    $bytes = New-Object byte[] 24
-    $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $generator.GetBytes($bytes) } finally { $generator.Dispose() }
-    $token = [Convert]::ToBase64String($bytes).TrimEnd("=").Replace("+", "-").Replace("/", "_")
-    Set-Content -LiteralPath $tokenPath -Value $token -NoNewline
+if (-not $AllowedOrigin.Count) {
+    throw "At least one Plotter Hub origin must be allowed."
 }
-$token = (Get-Content -LiteralPath $tokenPath -Raw).Trim()
 
-& $environmentPython (Join-Path $PSScriptRoot "planner_companion.py") `
-    --token $token --port $Port
+$plannerArguments = @((Join-Path $PSScriptRoot "planner_companion.py"), "--port", $Port)
+foreach ($origin in $AllowedOrigin) {
+    $plannerArguments += @("--allow-origin", $origin)
+}
+& $environmentPython @plannerArguments
 exit $LASTEXITCODE

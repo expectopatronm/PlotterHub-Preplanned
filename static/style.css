@@ -211,8 +211,6 @@ main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
   font-size: 0.9rem;
 }
 .planning-controls label { display: inline-flex; align-items: center; gap: 0.35rem; }
-.planning-controls #planner-token { min-width: 18rem; }
-.planning-controls #planner-hint { flex-basis: 100%; }
 
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
 @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } }
@@ -766,8 +764,6 @@ button:disabled { opacity: .45; cursor: default; }
 .planning-controls { position: relative; display: grid; gap: .65vw; margin-top: 1vw; }
 .planning-heading { display: flex; align-items: center; gap: .6em; padding-left: .5vw; }
 .planning-heading strong { font: 700 clamp(18px,1.55vw,32px)/1.3 DeskSans,sans-serif; letter-spacing: .035em; }
-#planner-config { background: transparent; color: var(--ink); border: 0; padding: 0 .4em; font: 500 .8em DeskSans,sans-serif; text-decoration: underline; }
-@media (hover: hover) { .planning-controls:not(:hover):not(:focus-within) #planner-config { opacity: 0; } }
 .planning-toggle { --selected-width: 55%; position: relative; display: grid; grid-template-columns: var(--selected-width) 1fr; border: 2px solid var(--ink); border-radius: 1.45vw; background: var(--paper); isolation: isolate; }
 .planning-toggle:has([value="pi"]:checked) { grid-template-columns: 1fr var(--selected-width); }
 .planning-toggle::before { content: ""; position: absolute; inset: -2px auto -2px -2px; width: calc(var(--selected-width) + 2px); border: 2px solid var(--ink); border-radius: inherit; box-sizing: border-box; background: var(--burgundy); z-index: -1; transition: left .18s ease; }
@@ -778,10 +774,6 @@ button:disabled { opacity: .45; cursor: default; }
 .planning-toggle:has(:focus-visible) { outline: 3px solid #285c91; outline-offset: 3px; }
 .planning-toggle input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .planning-toggle::before { transition: none; } }
-#planner-credentials { width: min(22rem,90vw); border: 2px solid; border-radius: 12px; padding: 1em; color: var(--ink); background: var(--paper); }
-#planner-credentials label { font-weight: bold; }
-#planner-credentials #planner-token { width: 100%; min-width: 0; margin: .4em 0; }
-#planner-credentials small { display: block; }
 .featured-panel { display: grid; grid-template-rows: auto minmax(0,1fr); min-width: 0; margin: 1.8vw 1vw 2vw; padding: .9vw 1.25vw; border: 2px solid; border-radius: 1.45vw; background: var(--paper); }
 .featured-panel.clickable { cursor: pointer; }
 .featured-panel.clickable:is(:hover,:focus-visible) { box-shadow: 0 0 0 3px var(--ink); outline: 0; }

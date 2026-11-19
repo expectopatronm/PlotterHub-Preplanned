@@ -321,12 +321,13 @@ For a seamless browser workflow, start the local companion instead:
 .\tools\start_planner.ps1
 ```
 
-Keep that terminal open, copy the printed token, select **Plan locally** below
-the Plotter Hub upload area, open **Planner token**, and paste the token once. The browser sends the
-source SVG only to the companion bound to `127.0.0.1`; the companion returns a
-Plob, and the browser uploads that Plob to the Pi automatically. The token is
-required on every request and is stored only in the laptop browser's local
-storage. **Plan on Pi** retains the original server-side workflow.
+Keep that terminal open and select **Plan locally** below the Plotter Hub upload
+area. The browser sends the source SVG only to the companion bound to
+`127.0.0.1`; the companion returns a Plob, and the browser uploads that Plob to
+the Pi automatically. No token is required. The companion accepts browser
+requests only from the configured Plotter Hub origins (`http://my-raspi.local`
+and `http://plotterhub.local` by default). **Plan on Pi** retains the original
+server-side workflow.
 
 The local option currently requires opening Plotter Hub over plain HTTP on the
 trusted LAN, as in the default installation. If Plotter Hub is placed behind

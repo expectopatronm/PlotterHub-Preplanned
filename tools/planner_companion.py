@@ -1,33 +1,36 @@
 """Local HTTP companion that plans SVGs for the Pi-hosted Plotter Hub UI."""
 
 import argparse
-import hmac
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from plan_svg import plan
+try:
+    from .plan_svg import plan
+except ImportError:
+    from plan_svg import plan
 
 
 MAX_UPLOAD_BYTES = 256 * 1024 * 1024
 PLAN_LOCK = threading.Lock()
+DEFAULT_ALLOWED_ORIGINS = ("http://my-raspi.local", "http://plotterhub.local")
 
 
 class PlannerHandler(BaseHTTPRequestHandler):
     server_version = "PlotterHubPlanner/1.0"
 
+    def _origin_allowed(self) -> bool:
+        origin = self.headers.get("Origin")
+        return not origin or origin in self.server.allowed_origins
+
     def _cors(self) -> None:
         origin = self.headers.get("Origin")
-        if origin:
+        if origin and self._origin_allowed():
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Private-Network", "true")
-
-    def _authorized(self) -> bool:
-        supplied = self.headers.get("X-PlotterHub-Planner-Token", "")
-        return hmac.compare_digest(supplied, self.server.planner_token)
 
     def _error(self, status: int, message: str) -> None:
         body = message.encode("utf-8")
@@ -39,12 +42,15 @@ class PlannerHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self) -> None:
+        if not self._origin_allowed():
+            self._error(403, "Planner request origin is not allowed")
+            return
         self.send_response(204)
         self._cors()
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header(
             "Access-Control-Allow-Headers",
-            "Content-Type, X-PlotterHub-Planner-Token, X-Source-Filename",
+            "Content-Type, X-Source-Filename",
         )
         self.end_headers()
 
@@ -52,8 +58,8 @@ class PlannerHandler(BaseHTTPRequestHandler):
         if urlparse(self.path).path != "/health":
             self._error(404, "Not found")
             return
-        if not self._authorized():
-            self._error(401, "Invalid planner token")
+        if not self._origin_allowed():
+            self._error(403, "Planner request origin is not allowed")
             return
         body = b'{"ok":true}'
         self.send_response(200)
@@ -68,8 +74,8 @@ class PlannerHandler(BaseHTTPRequestHandler):
         if parsed.path != "/plan":
             self._error(404, "Not found")
             return
-        if not self._authorized():
-            self._error(401, "Invalid planner token")
+        if not self._origin_allowed():
+            self._error(403, "Planner request origin is not allowed")
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -117,13 +123,13 @@ class PlannerHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--token", required=True)
     parser.add_argument("--port", type=int, default=38473)
+    parser.add_argument("--allow-origin", action="append", dest="allowed_origins")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), PlannerHandler)
-    server.planner_token = args.token
+    server.allowed_origins = frozenset(args.allowed_origins or DEFAULT_ALLOWED_ORIGINS)
     print(f"Plotter Hub local planner: http://127.0.0.1:{args.port}", flush=True)
-    print(f"Planner token: {args.token}", flush=True)
+    print(f"Allowed Plotter Hub origins: {', '.join(sorted(server.allowed_origins))}", flush=True)
     print("Keep this window open while using Plan locally. Press Ctrl+C to stop.", flush=True)
     server.serve_forever()
 

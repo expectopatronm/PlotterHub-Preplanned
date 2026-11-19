@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk16" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk17" />
 </head>
 <body>
   <header class="site-header">
@@ -335,16 +335,10 @@
       <div class="planning-controls">
         <div class="planning-heading">
           <strong id="planning-label">Plan location</strong>
-          <button id="planner-config" popovertarget="planner-credentials" hidden aria-label="Configure local planner token" title="Local planner token">Planner token</button>
         </div>
         <div class="planning-toggle" role="radiogroup" aria-labelledby="planning-label">
           <label><input type="radio" name="planning-mode" value="local">Plan locally</label>
           <label><input type="radio" name="planning-mode" value="pi" checked>Plan on Pi</label>
-        </div>
-        <div id="planner-credentials" popover>
-          <label for="planner-token">Local planner token</label>
-          <input id="planner-token" type="password" autocomplete="off" aria-describedby="planner-hint">
-          <small id="planner-hint">Run <code>.\tools\start_planner.ps1</code> on this laptop and paste its token here.</small>
         </div>
       </div>
       <div id="upload-error" class="error" hidden></div>
@@ -739,7 +733,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk16";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk17";
       document.body.appendChild(s);
     });
   </script>
