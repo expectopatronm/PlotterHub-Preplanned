@@ -264,6 +264,44 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem 0; color: #666; }
 }
 .pen-cursor.pen-down { background: #FEC600; box-shadow: 0 0 0 1px #FEC600, 0 2px 4px rgba(0,0,0,0.2); }
 
+.resume-position-line {
+  position: absolute;
+  z-index: 12;
+  left: 0;
+  right: 0;
+  height: 24px;
+  transform: translateY(-50%);
+  cursor: ns-resize;
+  touch-action: none;
+  color: #b20f3b;
+}
+.resume-position-line::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 3px solid currentColor;
+  box-shadow: 0 1px 0 rgba(255,255,255,.85);
+}
+.resume-position-line span,.resume-position-line output {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 2px solid currentColor;
+  border-radius: .35em;
+  padding: .18em .4em;
+  background: var(--paper,#fff);
+  color: currentColor;
+  font: 700 11px/1.1 DeskSans,sans-serif;
+  white-space: nowrap;
+}
+.resume-position-line span { left: .35em; }
+.resume-position-line output { right: .35em; }
+.resume-position-line.saving { opacity: .55; }
+.resume-position-line:focus-visible { outline: 3px solid #285c91; outline-offset: 3px; }
+.featured-preview .resume-position-line { display: none; }
+
 .plot-info {
   margin-top: 0.75rem;
   display: grid;

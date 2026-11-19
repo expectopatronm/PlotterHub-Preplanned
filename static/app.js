@@ -996,8 +996,9 @@ function renderPreview(card, job) {
   const previewEl = card.querySelector(".svg-preview");
   previewEl.classList.toggle("preplanned", !!job.preplanned);
   if (!previewEl.dataset.rendered) {
-    previewEl.innerHTML = `<div class="paper"><div class="paper-margins" hidden></div><div class="paper-content">${ctx.svg.text}</div><div class="pen-cursor" hidden></div></div>`;
+    previewEl.innerHTML = `<div class="paper"><div class="paper-margins" hidden></div><div class="paper-content">${ctx.svg.text}</div><div class="pen-cursor" hidden></div><div class="resume-position-line" role="slider" tabindex="0" hidden><span>${t("resume_position.label")}</span><output></output></div></div>`;
     previewEl.dataset.rendered = "1";
+    bindResumePositionLine(card);
   }
   card.querySelector(".path-count").textContent = ctx.svg.pathCount.toLocaleString() + " paths　|　";
   const displayWidth = job.plob_source_width || ctx.svg.width;
@@ -1007,6 +1008,89 @@ function renderPreview(card, job) {
   card.querySelector(".preview-paper-name").textContent = job.paper_name || "";
   syncPreviewLayers(card, job);
   updatePreviewTransform(card, job);
+  updateResumePositionLine(card, job);
+}
+
+function setResumePositionLine(line, yMm, paperHeightMm) {
+  const y = Math.max(0, Math.min(paperHeightMm, yMm));
+  line.dataset.yMm = String(y);
+  line.style.top = `${y / paperHeightMm * 100}%`;
+  line.setAttribute("aria-valuemin", "0");
+  line.setAttribute("aria-valuemax", String(paperHeightMm));
+  line.setAttribute("aria-valuenow", y.toFixed(1));
+  line.querySelector("output").textContent = `${y.toFixed(1)} mm`;
+}
+
+function updateResumePositionLine(card, job) {
+  const line = card.querySelector(".resume-position-line");
+  if (!line) return;
+  const visible = job.status === "paused" && job.job_id === serverState.active_id &&
+    job.preplanned && !!job.resume_path;
+  line.hidden = !visible;
+  if (!visible || line.dataset.dragging === "1") return;
+  const position = serverState.last_pen_position;
+  const currentY = position?.job_id === job.job_id ? position.paper_y_mm : null;
+  setResumePositionLine(line,
+    job.resume_position_y_mm ?? currentY ?? job.paper_height_mm / 2,
+    job.paper_height_mm);
+}
+
+function bindResumePositionLine(card) {
+  const line = card.querySelector(".resume-position-line");
+  if (!line || line.dataset.bound) return;
+  line.dataset.bound = "1";
+
+  const moveToPointer = (event) => {
+    const job = serverState.queue.find((item) => item.job_id === card.dataset.id);
+    const paper = line.closest(".paper");
+    if (!job || !paper) return;
+    const rect = paper.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    setResumePositionLine(line, ratio * job.paper_height_mm, job.paper_height_mm);
+  };
+
+  const save = async () => {
+    line.dataset.dragging = "0";
+    line.classList.add("saving");
+    try {
+      const response = await fetch("/queue/resume-position", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paper_y_mm: parseFloat(line.dataset.yMm) }),
+      });
+      if (!response.ok) throw new Error(await readErr(response));
+      const result = await response.json();
+      const job = serverState.queue.find((item) => item.job_id === card.dataset.id);
+      if (job) setResumePositionLine(line, result.paper_y_mm, job.paper_height_mm);
+    } catch (error) {
+      topMessage.textContent = error.message;
+    } finally {
+      line.classList.remove("saving");
+    }
+  };
+
+  line.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    line.dataset.dragging = "1";
+    line.setPointerCapture(event.pointerId);
+    moveToPointer(event);
+  });
+  line.addEventListener("pointermove", (event) => {
+    if (line.dataset.dragging === "1") moveToPointer(event);
+  });
+  line.addEventListener("pointerup", save);
+  line.addEventListener("pointercancel", () => { line.dataset.dragging = "0"; });
+  line.addEventListener("keydown", (event) => {
+    if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const job = serverState.queue.find((item) => item.job_id === card.dataset.id);
+    if (!job) return;
+    const step = event.shiftKey ? 5 : 1;
+    const direction = event.key === "ArrowUp" ? -1 : 1;
+    setResumePositionLine(line, parseFloat(line.dataset.yMm) + direction * step,
+      job.paper_height_mm);
+    save();
+  });
 }
 
 function dispatchValueChange(el) {

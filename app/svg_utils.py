@@ -1,4 +1,5 @@
 import re
+from math import hypot
 
 from lxml import etree
 from pathlib import Path
@@ -52,6 +53,54 @@ def set_plob_resume_distance(path: Path, target_mm: float) -> float:
     temp.write_bytes(updated)
     temp.replace(path)
     return old_mm
+
+
+def plob_resume_target_for_paper_y(path: Path, target_y_mm: float,
+                                   paper_height_mm: float,
+                                   auto_rotated: bool) -> dict:
+    """Map a paper Y position to pen-down travel in a top-to-bottom PLOB."""
+    root = etree.parse(str(path)).getroot()
+    cumulative_mm = 0.0
+    bands = []
+    max_band_span = max(2.0, paper_height_mm * 0.01)
+
+    for index, node in enumerate(root.xpath(".//svg:polyline", namespaces=NS)):
+        points = [tuple(map(float, pair.split(",")))
+                  for pair in node.get("points", "").split()]
+        if len(points) < 2:
+            continue
+        length_mm = sum(hypot(x2 - x1, y2 - y1)
+                        for (x1, y1), (x2, y2) in zip(points, points[1:])) * 25.4
+        paper_y = [(x if auto_rotated else y) * 25.4 for x, y in points]
+        if max(paper_y) - min(paper_y) <= max_band_span:
+            bands.append((index, (min(paper_y) + max(paper_y)) / 2, cumulative_mm))
+        cumulative_mm += length_mm
+
+    if len(bands) < 20:
+        raise ValueError("This preplanned plot is not ordered from top to bottom")
+
+    # Planning may place page-wide guides before the dense top-to-bottom run.
+    # The start of the run is the last large reset back toward the page top.
+    start = 0
+    largest_drop = 0.0
+    for pos in range(1, len(bands)):
+        drop = bands[pos][1] - bands[pos - 1][1]
+        if drop < largest_drop:
+            largest_drop = drop
+            start = pos
+    if largest_drop > -paper_height_mm * 0.20:
+        start = 0
+
+    ordered = bands[start:]
+    centers = [item[1] for item in ordered]
+    forward_steps = sum(b + max_band_span >= a for a, b in zip(centers, centers[1:]))
+    if (max(centers) - min(centers) < paper_height_mm * 0.20
+            or forward_steps / max(1, len(centers) - 1) < 0.90):
+        raise ValueError("This preplanned plot is not ordered from top to bottom")
+
+    requested = max(0.0, min(paper_height_mm, target_y_mm))
+    _, snapped_y, distance_mm = min(ordered, key=lambda item: abs(item[1] - requested))
+    return {"paper_y_mm": snapped_y, "pendown_mm": distance_mm}
 
 
 def _top_level_layers(root):

@@ -476,7 +476,8 @@ def resume_active() -> None:
         if not job.get("resume_path"):
             raise RuntimeError("No resume data")
         _stop_button_poll()
-        state.update_job(job["job_id"], status="plotting", plotting_started_at=time.time())
+        state.update_job(job["job_id"], status="plotting", plotting_started_at=time.time(),
+                         resume_position_y_mm=None)
         return
 
     # Post-restart scenario: no worker thread exists. Start the queue loop —
@@ -948,7 +949,8 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
         state.update_job(job_id,
                          stages=new_stages,
                          status="plotting",
-                         plotting_started_at=time.time())
+                         plotting_started_at=time.time(),
+                         resume_position_y_mm=None)
 
         try:
             stopped, output_svg = _run_stage(current_svg, mode, job, stage)
@@ -973,7 +975,10 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                 return
             automatic_rest = _auto_rest_requested.is_set()
             _auto_rest_requested.clear()
-            state.update_job(job_id, status="paused", resume_path=str(resume_path))
+            last_position = state.snapshot().get("last_pen_position") or {}
+            resume_y = last_position.get("paper_y_mm")
+            state.update_job(job_id, status="paused", resume_path=str(resume_path),
+                             resume_position_y_mm=resume_y)
             rest_until = None
             if automatic_rest:
                 rest_until = time.monotonic() + _AUTO_REST_DURATION_S

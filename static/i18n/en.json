@@ -143,6 +143,8 @@
   "job.servo_rest_30": "Every 30 minutes",
   "job.servo_rest_45": "Every 45 minutes",
   "job.servo_rest_hint": "Raises the pen at the next lift and rests for 3 minutes.",
+  "resume_position.label": "Restart here",
+  "apierror.resume_position_unsupported": "This plot is not ordered from top to bottom, so its restart point cannot be moved vertically.",
 
   "plotinfo.est_time": "Estimated time",
   "plotinfo.pendown_dist": "Pen-down distance",

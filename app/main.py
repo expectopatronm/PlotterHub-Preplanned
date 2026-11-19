@@ -1,6 +1,7 @@
 import asyncio
 import json as _json
 import logging
+import shutil
 import subprocess
 import uuid
 
@@ -223,6 +224,10 @@ class SettingsUpdate(BaseModel):
 
 class ResumeDistanceUpdate(BaseModel):
     target_pendown_mm: float = Field(ge=0)
+
+
+class ResumePositionUpdate(BaseModel):
+    paper_y_mm: float = Field(ge=0)
 
 
 # Numeric job fields that get clamped on create/update. Out-of-range values
@@ -860,6 +865,29 @@ def update_resume_distance(req: ResumeDistanceUpdate):
         raise _coded(400, "resume_distance_forward")
     return {"ok": True, "old_pendown_mm": old_mm,
             "target_pendown_mm": req.target_pendown_mm}
+
+
+@app.post("/queue/resume-position")
+def update_resume_position(req: ResumePositionUpdate):
+    job = state.active_job()
+    if (job is None or job["status"] != "paused" or not job.get("resume_path")
+            or not job.get("preplanned")):
+        raise _coded(409, "no_resume_data")
+    source = UPLOAD_DIR / f"{job['svg_id']}.svg"
+    resume = Path(job["resume_path"])
+    try:
+        target = svg_utils.plob_resume_target_for_paper_y(
+            source, req.paper_y_mm, job["paper_height_mm"],
+            bool(job.get("plob_auto_rotated")),
+        )
+        backup = resume.with_name(f"{resume.name}.before-position-slider.bak")
+        if not backup.exists():
+            shutil.copy2(resume, backup)
+        old_mm = svg_utils.set_plob_resume_distance(resume, target["pendown_mm"])
+    except (OSError, ValueError) as e:
+        raise _coded(409, "resume_position_unsupported", detail=str(e))
+    state.update_job(job["job_id"], resume_position_y_mm=target["paper_y_mm"])
+    return {"ok": True, "old_pendown_mm": old_mm, **target}
 
 
 @app.post("/queue/continue")

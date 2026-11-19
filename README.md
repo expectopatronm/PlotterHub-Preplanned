@@ -99,6 +99,7 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 - Progress bar with remaining-time based on the estimate
 - Live pen cursor and orange completed-stroke overlay on the preview
 - UI Pause / Resume / Cancel — cancel returns to origin via `res_home`
+- Draggable restart line for choosing where a supported top-to-bottom preplanned plot resumes
 - Physical pause button toggles: press to pause, press again to resume
 
 **Operational**
