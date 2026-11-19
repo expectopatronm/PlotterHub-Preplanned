@@ -80,6 +80,8 @@ _error: str | None = None
 
 _clients: set = set()
 _event_queue: asyncio.Queue | None = None
+_event_ready: asyncio.Event | None = None
+_latest_telemetry: dict[str, dict] = {}
 _loop: asyncio.AbstractEventLoop | None = None
 # Serializes writes to STATE_PATH. The asyncio loop, the plot worker thread,
 # and the optimize worker thread can all call _persist concurrently. Without
@@ -89,9 +91,11 @@ _persist_lock = threading.Lock()
 
 
 def init(loop: asyncio.AbstractEventLoop) -> None:
-    global _event_queue, _loop
+    global _event_queue, _event_ready, _loop
     _loop = loop
     _event_queue = asyncio.Queue()
+    _event_ready = asyncio.Event()
+    _latest_telemetry.clear()
     _load_from_disk()
 
 
@@ -427,15 +431,27 @@ def update_plot_trace(job_id: str, distance: float) -> None:
         _plot_trace["runs"][-1]["distance"] = distance
         payload = {"type": "plot_trace", "job_id": job_id,
                    "revision": _plot_trace["revision"], "distance": max(0.0, distance)}
-    if _loop is not None and _event_queue is not None:
-        _loop.call_soon_threadsafe(_event_queue.put_nowait, payload)
+    _enqueue_event(payload, "plot_trace")
+
+
+def _enqueue_event(payload: dict, telemetry_key: str | None = None) -> None:
+    """Queue state reliably while coalescing replaceable live telemetry."""
+    if _loop is None or _event_queue is None or _event_ready is None:
+        return
+
+    def enqueue() -> None:
+        if telemetry_key is None:
+            _event_queue.put_nowait(payload)
+        else:
+            _latest_telemetry[telemetry_key] = payload
+        _event_ready.set()
+
+    _loop.call_soon_threadsafe(enqueue)
 
 
 def _broadcast() -> None:
-    if _loop is None or _event_queue is None:
-        return
     payload = {"type": "state", **snapshot()}
-    _loop.call_soon_threadsafe(_event_queue.put_nowait, payload)
+    _enqueue_event(payload)
 
 
 def emit_position(x_mm: float, y_mm: float, pen_down: bool, job_id: str,
@@ -445,10 +461,8 @@ def emit_position(x_mm: float, y_mm: float, pen_down: bool, job_id: str,
         return
     _last_pen_position = {"x_mm": x_mm, "y_mm": y_mm, "pen_down": pen_down,
                           "job_id": job_id, "paper_x_mm": paper_x_mm, "paper_y_mm": paper_y_mm}
-    if _loop is None or _event_queue is None:
-        return
     payload = {"type": "position", **_last_pen_position}
-    _loop.call_soon_threadsafe(_event_queue.put_nowait, payload)
+    _enqueue_event(payload, "position")
 
 
 def clear_last_pen_position() -> None:
@@ -460,9 +474,18 @@ def clear_last_pen_position() -> None:
 
 
 async def drain_events() -> None:
-    assert _event_queue is not None
+    assert _event_queue is not None and _event_ready is not None
     while True:
-        payload = await _event_queue.get()
+        await _event_ready.wait()
+        try:
+            payload = _event_queue.get_nowait()
+        except asyncio.QueueEmpty:
+            if _latest_telemetry:
+                key = next(iter(_latest_telemetry))
+                payload = _latest_telemetry.pop(key)
+            else:
+                _event_ready.clear()
+                continue
         text = json.dumps(payload)
         dead = []
         for ws in list(_clients):

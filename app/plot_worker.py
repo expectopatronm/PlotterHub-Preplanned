@@ -52,6 +52,8 @@ _POSITION_POLL_INTERVAL_S = 0.1
 # Standard servos power down 60 seconds after motion stops. A three-minute
 # pause therefore gives the pen-lift servo about two full minutes unpowered.
 _AUTO_REST_DURATION_S = 3 * 60
+_MAX_LIVE_TRACE_POINTS = 200_000
+_MAX_LIVE_TRACE_PATHS = 10_000
 _auto_rest_requested = threading.Event()
 
 _preview_cache: "OrderedDict[str, dict]" = OrderedDict()
@@ -266,18 +268,27 @@ class TracedAxiDraw(axidraw.AxiDraw):
     def plot_doc_digest(self, digest):
         if getattr(self, "_trace_job_id", None) and digest:
             self._trace_start_inch = self.plot_status.stats.down_travel_inch
-            paths = []
-            for layer in digest.layers:
-                for item in layer.paths:
-                    for subpath in item.subpaths or []:
-                        points = []
-                        for x, y in subpath:
-                            px, py = self.paper_point(x * 25.4, y * 25.4)
-                            points.append([round(px, 4), round(py, 4)])
-                        if len(points) > 1:
-                            paths.append(points)
-            state.start_plot_trace(self._trace_job_id, paths, self._trace_reset)
-            self._trace_started = True
+            subpaths = [subpath for layer in digest.layers for item in layer.paths
+                        for subpath in (item.subpaths or [])]
+            point_count = sum(len(subpath) for subpath in subpaths)
+            trace_fits = (len(subpaths) <= _MAX_LIVE_TRACE_PATHS
+                          and point_count <= _MAX_LIVE_TRACE_POINTS)
+            if trace_fits:
+                paths = []
+                for subpath in subpaths:
+                    points = []
+                    for x, y in subpath:
+                        px, py = self.paper_point(x * 25.4, y * 25.4)
+                        points.append([round(px, 4), round(py, 4)])
+                    if len(points) > 1:
+                        paths.append(points)
+                state.start_plot_trace(self._trace_job_id, paths, self._trace_reset)
+                self._trace_started = True
+            else:
+                log.warning("live trace disabled for %s paths / %s points "
+                            "(limits %s / %s)", len(subpaths), point_count,
+                            _MAX_LIVE_TRACE_PATHS, _MAX_LIVE_TRACE_POINTS)
+                state.start_plot_trace(self._trace_job_id, [], True)
         super().plot_doc_digest(digest)
         if getattr(self, "_trace_started", False):
             distance = self.trace_distance_mm()
