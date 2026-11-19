@@ -299,7 +299,8 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem 0; color: #666; }
 .resume-position-line span { left: .35em; }
 .resume-position-line output { right: .35em; }
 .resume-position-line.saving { opacity: .55; }
-.resume-position-line:focus-visible { outline: 3px solid #285c91; outline-offset: 3px; }
+.resume-position-line:focus-visible { outline: none; }
+.resume-position-line:focus-visible::before { border-top-width: 4px; }
 .featured-preview .resume-position-line { display: none; }
 
 .plot-info {
