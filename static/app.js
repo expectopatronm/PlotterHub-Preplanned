@@ -736,7 +736,7 @@ function renderServoRestStatus() {
     label = remaining ? "Next rest" : "Rest pending";
     note = remaining ? "Servo lift budget" : "Pausing safely";
     mode = remaining ? "" : "pending";
-    servoRestCountdown.textContent = `${remaining.toLocaleString()} lifts`;
+    servoRestCountdown.textContent = `${remaining.toLocaleString()}\u202Flifts`;
     updateRestLiftHand(completed / interval);
   } else if (active?.status === "paused" && active.pause_reason === "servo_rest" && active.servo_rest_until) {
     seconds = active.servo_rest_until - now;
@@ -764,15 +764,15 @@ function setPreviewPan(preview, x = 0, y = 0) {
   preview.dataset.panY = String(y);
   preview.style.setProperty("--pan-x", `${x}px`);
   preview.style.setProperty("--pan-y", `${y}px`);
-  positionResumePositionLabels(preview);
+  layoutResumePositionOverlay(preview);
 }
 
 function setPreviewZoom(preview, zoom) {
   const bounded = Math.max(0.25, Math.min(4, zoom));
   preview.style.setProperty("--zoom", bounded);
   preview.classList.toggle("can-pan", bounded > 1);
-  positionResumePositionLabels(preview);
   if (bounded <= 1) setPreviewPan(preview);
+  else layoutResumePositionOverlay(preview);
 }
 
 function bindPreviewPan(preview) {
@@ -1304,14 +1304,32 @@ function setResumePositionLine(line, yMm, paperHeightMm) {
 function positionResumePositionLabels(preview) {
   const line = preview?.querySelector(".resume-position-line:not([hidden])");
   const labels = preview?.querySelector(".resume-position-labels:not([hidden])");
-  const paper = line?.closest(".paper");
-  if (!line || !labels || !paper) return;
+  if (!line || !labels) return;
   const previewRect = preview.getBoundingClientRect();
-  const paperRect = paper.getBoundingClientRect();
   const lineRect = line.getBoundingClientRect();
-  labels.style.left = `${paperRect.left - previewRect.left}px`;
   labels.style.top = `${lineRect.top + lineRect.height / 2 - previewRect.top}px`;
-  labels.style.width = `${paperRect.width}px`;
+}
+
+function layoutResumePositionOverlay(preview) {
+  const line = preview.querySelector(".resume-position-line:not([hidden])");
+  const labels = preview.querySelector(".resume-position-labels:not([hidden])");
+  if (!line || !labels || !preview.clientWidth) return;
+
+  const frame = preview.getBoundingClientRect();
+  const paper = line.closest(".paper").getBoundingClientRect();
+  const artwork = getPreviewArtworkBounds(preview.querySelector(".paper-content svg")) ?? paper;
+  line.style.left = `${(artwork.left - paper.left) / paper.width * 100}%`;
+  line.style.right = `${(paper.right - artwork.right) / paper.width * 100}%`;
+
+  const [caption, value] = labels.children;
+  for (const [pill, side, space] of [
+    [caption, "left", artwork.left - frame.left],
+    [value, "right", frame.right - artwork.right],
+  ]) {
+    const inset = Math.max(4, Math.min(space - pill.offsetWidth - 6, frame.width - pill.offsetWidth - 4));
+    pill.style[side] = `${inset}px`;
+  }
+  positionResumePositionLabels(preview);
 }
 
 function updateResumePositionLine(card, job) {
@@ -1590,12 +1608,8 @@ function updatePreviewTransform(card, job) {
   const cs = getComputedStyle(previewEl);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const resumeLabels = previewEl.querySelector(".resume-position-labels:not([hidden])");
-  const labelGutter = resumeLabels
-    ? Math.max(...[...resumeLabels.children].map((el) => el.getBoundingClientRect().width)) + 12
-    : 0;
   // The queue view may be hidden while the dashboard still needs its preview.
-  const availW = (previewEl.clientWidth || 300) - padX - labelGutter * 2;
+  const availW = (previewEl.clientWidth || 300) - padX;
   const availH = (previewEl.clientHeight || 360) - padY;
   if (availW <= 0 || availH <= 0) return;
   const mmToPx = Math.min(availW / extentW, availH / extentH);
@@ -1613,7 +1627,7 @@ function updatePreviewTransform(card, job) {
     content.style.transform = "rotate(90deg)";
     margins.hidden = true;
     fitPreviewArtwork(previewEl, availW, availH);
-    positionResumePositionLabels(previewEl);
+    layoutResumePositionOverlay(previewEl);
     return;
   }
 
@@ -1633,30 +1647,27 @@ function updatePreviewTransform(card, job) {
   margins.style.right = `${(mr / w) * 100}%`;
   margins.style.bottom = `${(mb / h) * 100}%`;
   fitPreviewArtwork(previewEl, availW, availH);
-  positionResumePositionLabels(previewEl);
+  layoutResumePositionOverlay(previewEl);
 }
 
-// Use screen coordinates to include the SVG viewBox, rotation and offsets.
+function getPreviewArtworkBounds(svg) {
+  if (!svg) return null;
+  const box = svg.getBBox({stroke: true});
+  const matrix = svg.getScreenCTM();
+  if (!matrix || (!box.width && !box.height)) return null;
+  const corners = [box.x, box.x + box.width].flatMap(x =>
+    [box.y, box.y + box.height].map(y => new DOMPoint(x, y).matrixTransform(matrix)));
+  const xs = corners.map(point => point.x), ys = corners.map(point => point.y);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
 function fitPreviewArtwork(preview, width, height) {
   if (!preview.clientWidth || !preview.clientHeight) return;
-  if (preview.querySelector(".resume-position-labels:not([hidden])")) {
-    preview.style.setProperty("--art-scale", "1");
-    preview.style.setProperty("--art-x", "0px");
-    preview.style.setProperty("--art-y", "0px");
-    return;
-  }
-  const svg = preview.querySelector(".paper-content svg");
-  if (!svg) return;
   preview.classList.add("measuring");
   try {
-    const box = svg.getBBox({stroke: true});
-    const matrix = svg.getScreenCTM();
-    if (!matrix || (!box.width && !box.height)) return;
-    const corners = [box.x, box.x + box.width].flatMap(x =>
-      [box.y, box.y + box.height].map(y => new DOMPoint(x, y).matrixTransform(matrix)));
-    const xs = corners.map(point => point.x), ys = corners.map(point => point.y);
-    const left = Math.min(...xs), right = Math.max(...xs);
-    const top = Math.min(...ys), bottom = Math.max(...ys);
+    const bounds = getPreviewArtworkBounds(preview.querySelector(".paper-content svg"));
+    if (!bounds) return;
+    const { left, right, top, bottom } = bounds;
     const frame = preview.getBoundingClientRect();
     const scale = Math.min(width / (right - left), height / (bottom - top));
     if (!Number.isFinite(scale)) return;
@@ -2061,13 +2072,16 @@ function applyTopControls() {
 
 function startSharedElapsed(startedAt, estTotal) {
   stopSharedElapsed();
-  const fill = queueProgress.querySelector(".progress-fill");
+  const bar = queueProgress.querySelector(".progress-bar");
+  const labels = bar.querySelectorAll(".progress-percent");
   const timeEl = queueProgress.querySelector(".progress-time");
   const render = () => {
     const secs = Math.max(0, Math.floor(Date.now() / 1000 - startedAt));
     const pct = estTotal > 0 ? Math.min(100, (secs / estTotal) * 100) : 0;
-    fill.style.width = `${pct}%`;
-    queueProgress.querySelector(".progress-percent").textContent = `${Math.round(pct)}%`;
+    const rounded = Math.round(pct);
+    bar.style.setProperty("--completion", `${pct}%`);
+    bar.setAttribute("aria-valuenow", rounded);
+    labels.forEach((label) => { label.textContent = `${rounded}% COMPLETE`; });
     const remaining = Math.max(0, estTotal - secs);
     timeEl.textContent = t("progress.remaining", { time: formatDuration(Math.round(remaining)) });
   };
@@ -3033,23 +3047,3 @@ window.addEventListener("resize", () => {
   });
   renderFeaturedJob();
 });
-
-
-// The reference strip is an interactive specimen, independent of machine settings.
-const samples = document.querySelector(".component-strip");
-function updateSampleLevel() {
-  const range = samples.elements.level;
-  const value = range.value + "%";
-  samples.querySelector("output").value = value;
-  samples.querySelector(".sample-badge").textContent = value + " complete";
-  range.style.setProperty("--progress", value);
-}
-samples.addEventListener("input", updateSampleLevel);
-samples.addEventListener("reset", () => requestAnimationFrame(updateSampleLevel));
-samples.addEventListener("submit", (event) => {
-  event.preventDefault();
-  samples.elements.level.defaultValue = samples.elements.level.value;
-  samples.elements.option.defaultChecked = samples.elements.option.checked;
-  for (const option of samples.elements.paper.options) option.defaultSelected = option.selected;
-});
-updateSampleLevel();
