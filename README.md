@@ -69,6 +69,26 @@ Highlights added by this fork:
 - A paused plot can safely adopt new pen-down speed, pen-up speed, and acceleration values before resuming.
 - Large uploads stream to disk rather than being duplicated in Raspberry Pi memory.
 
+### Long plots: servo rests and restart positioning
+
+Each job has a **Servo rest interval** under **Job Options**. Choose Off, 15,
+30, or 45 minutes before starting the job. When an interval expires, Plotter
+Hub waits for the next pen lift, pauses with the pen raised for three minutes,
+and then resumes automatically. The default interval is 15 minutes.
+
+If a top-to-bottom preplanned plot is paused after part of the drawing was
+missed, open **Queue → Job Setup** and drag the burgundy **Restart here** line
+to the desired vertical position. The line can be placed anywhere on the
+paper and snaps to the nearest valid drawing band. Moving it saves the new
+restart point immediately; the normal **Resume** button on either the job view
+or the Control Desk then continues from that point. If the line is not moved,
+Resume uses the plotter's ordinary saved checkpoint. **Cancel** is unaffected.
+
+The restart line is intentionally limited to preplanned files whose paths are
+ordered from top to bottom. Plotter Hub validates that ordering before changing
+the resume data, so an arbitrary SVG cannot accidentally be resumed from an
+unreliable vertical position.
+
 ## Background
 
 One source of SVG transfer sketches for the plotter is [my paint-by-numbers project, which I wrote about on LinkedIn](https://www.linkedin.com/pulse/building-paint-by-numbers-tool-chatgpt-5-so-i-can-start-shankar-kumar-ympse/).
