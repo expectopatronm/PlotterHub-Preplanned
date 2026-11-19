@@ -789,7 +789,7 @@ button:disabled { opacity: .45; cursor: default; }
 .featured-heading h2 { margin: 0; white-space: nowrap; color: inherit; font: 400 2.25vw var(--display); text-transform: uppercase; }
 .featured-heading span { border-left: 2px solid; padding-left: 1vw; text-transform: uppercase; font-size: 1.2vw; font-weight: 700; }
 .featured-heading b { font-weight: 500; text-transform: none; }
-.featured-body { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,3fr) minmax(0,1fr); gap: .65vw; min-width: 0; min-height: 0; padding-top: .65vw; }
+.featured-body { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,3fr) minmax(0,2fr); gap: .65vw; min-width: 0; min-height: 0; padding-top: .65vw; }
 .camera-mini { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; max-height: none; overflow: hidden; border: 1.5px solid; border-radius: .72vw; background: #17120f; color: var(--cream); }
 .camera-mini > header { display: flex; align-items: center; justify-content: space-between; min-height: 2em; padding: .25em .7em; border-bottom: 1px solid color-mix(in srgb,var(--cream) 45%,transparent); background: var(--burgundy); font: 700 clamp(11px,.72vw,14px)/1 DeskSans,sans-serif; text-transform: uppercase; }
 .camera-mini > header span { display: inline-flex; align-items: center; gap: .55em; }
