@@ -19,6 +19,7 @@ const jobCardTemplate = $("job-card-template");
 const queueProgress = $("queue-progress");
 const queueCount = $("queue-count");
 const featuredPreview = $("featured-preview");
+const featuredPanel = featuredPreview.closest(".featured-panel");
 const activeSummaryStatus = $("active-summary-status");
 const activeSummaryTitle = $("active-summary-title");
 const activeSummaryFile = $("active-summary-file");
@@ -503,6 +504,16 @@ function renderFeaturedJob() {
     || jobs.reduce((latest, item) => (item.started_at || 0) > (latest?.started_at || 0) ? item : latest, null)
     || jobs[0];
   featuredPreview.dataset.jobId = job?.job_id || "";
+  featuredPanel.classList.toggle("clickable", !!job);
+  if (job) {
+    featuredPanel.setAttribute("role", "button");
+    featuredPanel.setAttribute("tabindex", "0");
+    featuredPanel.setAttribute("aria-label", `Open settings for ${job.name || job.filename || "current plot"}`);
+  } else {
+    featuredPanel.removeAttribute("role");
+    featuredPanel.removeAttribute("tabindex");
+    featuredPanel.removeAttribute("aria-label");
+  }
   $("surface-name").textContent = job ? (cardEls.get(job.job_id)?.querySelector(".paper-size")?.selectedOptions[0]?.textContent || formatPaperLabel(job)) : "—";
   if (!job) {
     featuredPreview.innerHTML = '<img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing">';
@@ -541,19 +552,80 @@ function renderFeaturedJob() {
   applyPenCursor();
 }
 
+function openFeaturedJob() {
+  const id = featuredPreview.dataset.jobId;
+  if (!id || !cardEls.has(id)) return;
+  selectQueueJob(id);
+  showDeskView("queue");
+}
+
+featuredPanel.addEventListener("click", openFeaturedJob);
+featuredPanel.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  openFeaturedJob();
+});
+
+function setPreviewPan(preview, x = 0, y = 0) {
+  preview.dataset.panX = String(x);
+  preview.dataset.panY = String(y);
+  preview.style.setProperty("--pan-x", `${x}px`);
+  preview.style.setProperty("--pan-y", `${y}px`);
+}
+
+function setPreviewZoom(preview, zoom) {
+  const bounded = Math.max(0.25, Math.min(4, zoom));
+  preview.style.setProperty("--zoom", bounded);
+  preview.classList.toggle("can-pan", bounded > 1);
+  if (bounded <= 1) setPreviewPan(preview);
+}
+
+function bindPreviewPan(preview) {
+  let drag = null;
+  preview.addEventListener("pointerdown", (event) => {
+    const zoom = Number(preview.style.getPropertyValue("--zoom")) || 1;
+    if (event.button !== 0 || zoom <= 1 || event.target.closest(".resume-position-line")) return;
+    drag = {
+      x: event.clientX,
+      y: event.clientY,
+      panX: Number(preview.dataset.panX) || 0,
+      panY: Number(preview.dataset.panY) || 0,
+    };
+    preview.setPointerCapture(event.pointerId);
+    preview.classList.add("panning");
+    event.preventDefault();
+  });
+  preview.addEventListener("pointermove", (event) => {
+    if (!drag || !preview.hasPointerCapture(event.pointerId)) return;
+    setPreviewPan(preview, drag.panX + event.clientX - drag.x, drag.panY + event.clientY - drag.y);
+  });
+  const stop = (event) => {
+    if (!drag) return;
+    if (preview.hasPointerCapture(event.pointerId)) preview.releasePointerCapture(event.pointerId);
+    drag = null;
+    preview.classList.remove("panning");
+  };
+  preview.addEventListener("pointerup", stop);
+  preview.addEventListener("pointercancel", stop);
+}
+
 function createCardForJob(job) {
   const frag = jobCardTemplate.content.cloneNode(true);
   const card = frag.querySelector(".job-card");
   card.dataset.id = job.job_id;
   const preview = card.querySelector(".svg-preview");
   previewSizes.observe(preview);
+  bindPreviewPan(preview);
   card.querySelector(".preview-tools").addEventListener("click", (event) => {
     const action = event.target.closest("[data-zoom]")?.dataset.zoom;
     if (!action) return;
     const current = Number(preview.style.getPropertyValue("--zoom")) || 1;
-    if (action === "fit" || action === "reset") preview.classList.toggle("paper-view", action === "reset");
+    if (action === "fit" || action === "reset") {
+      preview.classList.toggle("paper-view", action === "reset");
+      setPreviewPan(preview);
+    }
     const zoom = { in: current * 1.25, out: current / 1.25, fit: 1, reset: 1 }[action];
-    preview.style.setProperty("--zoom", Math.max(0.25, Math.min(4, zoom)));
+    setPreviewZoom(preview, zoom);
   });
   // Cards are cloned from a <template> after I18N.init()'s one-time pass, so
   // translate this card's static labels now.
