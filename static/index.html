@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk17" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk18" />
 </head>
 <body>
   <header class="site-header">
@@ -326,10 +326,17 @@
       </div>
       <label class="drop-zone" id="drop-zone" for="file-input">
         <svg class="drop-outline" viewBox="0 0 465 237" preserveAspectRatio="none" aria-hidden="true"><rect x="10" y="10" width="445" height="216" rx="34" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="12 10" stroke-linecap="round"/></svg>
-        <svg class="drop-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M24 28V7M15 16l9-9 9 9M4 26v9q0 3 3 3h34q3 0 3-3v-9" />
-        </svg>
-        <span>Drop SVG to begin</span><small>Or click to browse</small>
+        <span class="drop-idle">
+          <svg class="drop-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M24 28V7M15 16l9-9 9 9M4 26v9q0 3 3 3h34q3 0 3-3v-9" />
+          </svg>
+          <strong>Drop SVG to begin</strong><small>Or click to browse</small>
+        </span>
+        <span class="drop-progress" aria-live="polite">
+          <span class="drop-progress-heading"><i class="drop-progress-spinner" aria-hidden="true"></i><strong id="drop-progress-stage">Preparing drawing</strong></span>
+          <b id="drop-progress-file"></b>
+          <small id="drop-progress-note"></small>
+        </span>
       </label>
       <input type="file" id="file-input" accept=".svg,image/svg+xml" multiple class="visually-hidden" />
       <div class="planning-controls">
@@ -361,7 +368,7 @@
             <div class="camera-stage">
               <img id="camera-feed" alt="Live view of the plotter" hidden />
               <div id="camera-message" class="camera-message">
-                <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 15h9l3-5h12l3 5h9v25H6z"/><circle cx="24" cy="27" r="8"/></svg>
+                <img class="camera-status-icon" src="/static/assets/camera-tlr.png" alt="" aria-hidden="true" />
                 <span><strong>Checking camera…</strong><small>Live view starts automatically.</small></span>
               </div>
             </div>
@@ -733,7 +740,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk17";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk18";
       document.body.appendChild(s);
     });
   </script>

@@ -2,6 +2,9 @@ const $ = (id) => document.getElementById(id);
 
 const statusEl = $("status");
 const dropZone = $("drop-zone");
+const dropProgressStage = $("drop-progress-stage");
+const dropProgressFile = $("drop-progress-file");
+const dropProgressNote = $("drop-progress-note");
 const fileInput = $("file-input");
 const uploadError = $("upload-error");
 const queueList = $("queue-list");
@@ -201,15 +204,14 @@ async function handleDroppedFiles(fileList) {
 }
 
 async function uploadAndQueue(file) {
-  const label = dropZone.querySelector("span");
   uploadError.hidden = true;
   uploadError.textContent = "";
   dropZone.classList.add("loading");
-  label.textContent = t("upload.processing", { name: file.name });
+  setDropProgress("Reading drawing", file.name, "Checking the SVG before planning.");
   try {
     let uploadFile = file;
     if (planningMode() === "local" && !/\.plob\.svg$/i.test(file.name)) {
-      label.textContent = `Planning ${file.name} on this laptop…`;
+      setDropProgress("Planning locally", file.name, "Building optimized pen paths on this laptop.");
       let planned;
       try {
         planned = await fetch(`${LOCAL_PLANNER_URL}/plan?model=${appSettings.plotter_model}`, {
@@ -227,7 +229,9 @@ async function uploadAndQueue(file) {
       const blob = await planned.blob();
       const outputName = file.name.replace(/\.svg$/i, "") + ".plob.svg";
       uploadFile = new File([blob], outputName, { type: "image/svg+xml" });
-      label.textContent = `Uploading ${outputName} to the Pi…`;
+      setDropProgress("Sending to Pi", outputName, "Uploading the finished plan to PlotterHub.");
+    } else {
+      setDropProgress("Sending to Pi", uploadFile.name, "Uploading the drawing to PlotterHub.");
     }
 
     const fd = new FormData();
@@ -293,8 +297,14 @@ async function uploadAndQueue(file) {
     uploadError.hidden = false;
   } finally {
     dropZone.classList.remove("loading");
-    label.textContent = t("upload.drop_hint");
   }
+}
+
+function setDropProgress(stage, filename, note) {
+  dropProgressStage.textContent = stage;
+  dropProgressFile.textContent = filename;
+  dropProgressFile.title = filename;
+  dropProgressNote.textContent = note;
 }
 
 function detectPaper(w_mm, h_mm) {
@@ -475,22 +485,28 @@ function renderQueueOverview() {
   queueCount.textContent = String(upcoming.length + (active ? 1 : 0));
   upNextCount.textContent = String(upcoming.length);
 
-  const makeRow = (job, current = false) => {
+  const makeRow = (job, current = false, position = 1) => {
     const card = cardEls.get(job.job_id);
     const row = document.createElement("button");
     row.type = "button";
     row.className = `queue-overview-item${current ? " current" : ""}`;
     const number = document.createElement("strong");
     number.className = "queue-overview-number";
-    number.textContent = String(serverState.queue.indexOf(job) + 1).padStart(2, "0");
+    number.textContent = String(position).padStart(2, "0");
     const thumb = document.createElement("span");
     thumb.className = "queue-overview-thumb";
+    thumb.classList.toggle("preplanned", !!job.preplanned);
     const artwork = card?.querySelector(".paper-content svg");
     if (artwork) { const copy = artwork.cloneNode(true); copy.setAttribute("aria-hidden", "true"); thumb.appendChild(copy); }
     const details = document.createElement("span");
     details.className = "queue-overview-details";
     const name = document.createElement("strong");
-    name.textContent = job.name || job.filename || "SVG";
+    const fullName = job.name || job.filename || "SVG";
+    name.textContent = fullName
+      .replace(/\.plob\.svg$/i, "")
+      .replace(/\.svg$/i, "")
+      .replace(/[_-]+/g, " ");
+    name.title = fullName;
     const status = document.createElement("small");
     const count = cardCtx.get(job.job_id)?.svg?.pathCount;
     const preset = job.paper_size_name || guessPresetFromDims(job.paper_width_mm, job.paper_height_mm).preset;
@@ -507,9 +523,10 @@ function renderQueueOverview() {
     return row;
   };
 
-  if (active) currentOverview.appendChild(makeRow(active, true));
+  if (active) currentOverview.appendChild(makeRow(active, true, 1));
   else currentOverview.appendChild(makeQueueEmpty("No active job"));
-  if (upcoming.length) upcoming.forEach((job) => overview.appendChild(makeRow(job)));
+  if (upcoming.length) upcoming.forEach((job, index) =>
+    overview.appendChild(makeRow(job, false, index + (active ? 2 : 1))));
   else overview.appendChild(makeQueueEmpty("No jobs waiting"));
 }
 
