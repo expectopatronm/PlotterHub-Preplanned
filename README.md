@@ -4,7 +4,7 @@ A browser-based control desk for iDraw and AxiDraw pen plotters. Drop an SVG ont
 
 [![Plotter Hub control desk with a rosette in progress, three upcoming drawings, and pause and cancel controls](docs/images/dashboard.jpg)](docs/images/dashboard.jpg)
 
-[Install on a Raspberry Pi](#install) · [Plan large SVGs locally](#preplanning-large-svgs) · [HTTP API](API.md)
+[Install on a Raspberry Pi](#install) · [Plan large SVGs locally](#preplanning-large-svgs) · [Architecture](#architecture) · [HTTP API](API.md)
 
 ## Using the control desk
 
@@ -27,7 +27,11 @@ Online** preview to jump directly to the current job.
 
 ### Follow the pen
 
-On a rosette, several curves can cross the same patch of paper. To see which pass the pen is making, look at the center panel. **Black** shows the planned paths, **orange** traces completed pen-down movement, and the small **pencil** marks the latest position reported by the driver.
+On a rosette, several curves can cross the same patch of paper. To see which
+pass the pen is making, look at the center panel. For a preplanned PLOB,
+**black** shows the planned paths, **orange** traces completed pen-down
+movement, and the small **pencil** marks the latest position reported by the
+driver.
 
 [![Early, middle and late views of a simulated rosette plot. Orange gradually covers the black paths as the pen advances.](docs/images/pen-trace.jpg)](docs/images/pen-trace.jpg)
 
@@ -43,7 +47,19 @@ On a rosette, several curves can cross the same patch of paper. To see which pas
 
 To inspect the sheet between strokes, choose **Pause at Pen Lift**. The plotter finishes the current stroke before pausing, which helps avoid leaving a dot in the middle of a line. Use **Pause** when you need to request a stop immediately.
 
-The driver can report motion slightly ahead of the physical pen. After a job finishes, its trace stays visible while the job remains in the queue. Restarting the server clears the stroke history.
+The orange overlay is deliberately client-side. The browser already has the
+PLOB, so a Web Worker parses its polylines away from the UI thread and a canvas
+reveals completed distance. The Pi never sends or retains a second copy of the
+path coordinates; it sends only the current run revision, pen-down distance,
+X/Y position, pen state, and lift count. This removes the former 10,000-path /
+200,000-point live-trace cutoff.
+
+Closing or refreshing the browser does not stop the plot. On reconnection the
+browser fetches the PLOB and the current scalar progress, then reconstructs the
+overlay. The driver can report motion slightly ahead of the physical pen.
+After a job finishes, its trace stays visible while the job remains in the
+queue. Restarting the Pi service currently clears the in-memory trace distance,
+but a paused plot remains resumable from its on-disk checkpoint.
 
 ## Preplanned large-SVG workflow
 
@@ -53,15 +69,8 @@ official, model-specific AxiDraw Plob; Plotter Hub validates it, reads its
 embedded estimate, and sends it to the driver without repeating the expensive
 SVG conversion on the Pi.
 
-```mermaid
-flowchart LR
-    A[Large SVG] --> B[One-command laptop planner]
-    B --> C[Validated AxiDraw Plob]
-    C -->|Wi-Fi upload| D[Plotter Hub on Raspberry Pi]
-    D --> E[iDraw / AxiDraw plotter]
-    F[Pause and edit motion settings] --> D
-    D --> G[Resume from checkpoint]
-```
+The complete laptop/Pi control and telemetry flow is documented under
+[Architecture](#architecture).
 
 Highlights added by this fork:
 
@@ -71,6 +80,8 @@ Highlights added by this fork:
 - The Pi bypasses optimization, filtering, transforms, and preview planning for validated Plobs.
 - A paused plot can safely adopt new XY and pen-lift motion settings before resuming.
 - Large uploads stream to disk rather than being duplicated in Raspberry Pi memory.
+- Once upload finishes, the laptop is optional: plotting, servo rests, pause,
+  resume, cancel, and homing remain entirely on the Pi.
 
 ### Live camera view
 
@@ -87,8 +98,17 @@ Each job has a **Servo cooling interval** under **Job Options**. Choose Off or
 500, 1,000, or 2,000 pen lifts. PlotterHub counts actual down-to-up servo moves,
 pauses immediately after the selected lift with the pen raised for three
 minutes, and then resumes automatically. The default is 1,000 lifts. The
-bottom control bar shows the remaining lift budget; during the pause it changes
-to **Cooling** and counts down the three-minute break.
+bottom control bar shows the remaining lift budget. Its single hand makes one
+full revolution per configured lift interval: 250 of 1,000 lifts is a quarter
+turn, 500 is a half turn, and the hand approaches twelve o'clock as the safe
+pause approaches. During the pause the same hand becomes a cooling-progress
+dial while the text counts down the three-minute break.
+
+Every real down-to-up transition produces a lightweight `servo_lifts`
+telemetry update. Those events are coalesced—if the browser is slow, only the
+newest count matters—and they do not write `state.json` on every lift. The
+durable queue count is still checkpointed periodically and at the rest
+boundary.
 
 Automatic rests keep the same USB session open so the XY motors retain their
 holding state and the resumed run uses the same physical coordinate frame. The
@@ -99,10 +119,7 @@ are released, Python garbage collection runs, and Linux is asked to return
 unused heap pages. The resulting resident-memory value is written to the
 service log for long-run monitoring.
 
-<p align="center">
-  <img src="docs/images/servo-rest-cycle.gif" width="760" alt="The Plotter Hub control bar counts down to the next servo rest, waits for a pen lift, then shows the remaining cooling time before automatic resume.">
-  <br><em>Documentation simulation of the sequential Next rest, Rest pending, and Cooling states.</em>
-</p>
+[![Three simulated states of the one-hand lift gauge: next rest, rest pending, and cooling](docs/images/lift-gauge-states.svg)](docs/images/lift-gauge-states.svg)
 
 If a top-to-bottom preplanned plot is paused after part of the drawing was
 missed, open **Queue → Job Setup** and drag the burgundy **Restart here** line
@@ -344,37 +361,149 @@ Before upgrading (either way), it's cleanest to wait until the queue is idle (or
 
 ## Architecture
 
-| Layer | What it is |
+Plotter Hub separates **preparation and visualization** from **execution and
+safety**. The laptop can contribute its CPU and memory while it is connected,
+but it is never part of the physical motion-control loop.
+
+[![Plotter Hub split-responsibility architecture](docs/images/client-pi-architecture.svg)](docs/images/client-pi-architecture.svg)
+
+### Responsibility split
+
+| Component | Owns | Does not own |
+|---|---|---|
+| Laptop companion | Local SVG → model-specific PLOB conversion; same-origin proxy for modern browser local-network rules | Motor timing, servo commands, recovery |
+| Browser | Queue UI, PLOB parsing in a Web Worker, canvas trace rendering, pen cursor, camera display, CPU/RAM/SWAP display | Plot continuity or safety decisions |
+| Pi FastAPI service | Upload streaming, queue and settings, persistence, camera/metrics endpoints, HTTP API and WebSocket telemetry | Rendering the live path overlay |
+| Pi plot worker | `pyaxidraw`, USB session, motion settings, lift counting, safe pause/resume, homing, motor-hold checks | Browser rendering |
+| systemd | Starts and supervises `plotterhub.service` independently of any client | Job planning or plotting logic |
+
+### Job lifecycle
+
+1. **Plan locally** sends the source SVG to `planner_companion.py` on the
+   workstation. The companion runs the official AxiDraw digest and returns a
+   validated PLOB. **Plan on Pi** retains the original server-side path.
+2. The browser uploads the finished file through Plotter Hub. Upload bodies are
+   streamed to `uploads/`; they are not accumulated as another complete Python
+   byte string.
+3. The Pi validates the file, creates a queue record, persists `state.json`,
+   and broadcasts the new state.
+4. On **Plot**, the Pi opens the USB session and remains solely responsible for
+   motion, the pen servo, physical-button handling, pauses, automatic rests,
+   cancellation, and homing.
+5. While plotting, the Pi publishes replaceable scalar telemetry. Position,
+   trace distance, and lift-count messages are coalesced so a slow or missing
+   browser cannot create an unbounded event backlog.
+6. The browser combines that telemetry with its local PLOB geometry. Closing
+   the tab or disconnecting the laptop merely removes the monitor; the Pi
+   continues the job.
+
+### Live trace data flow
+
+The old implementation extracted up to 10,000 paths / 200,000 points from the
+AxiDraw digest, copied them into Pi state, served them from `/plot-trace`, and
+then rendered them in the browser. More complex jobs lost the overlay entirely
+to protect Pi memory.
+
+The current implementation stores only:
+
+```json
+{
+  "job_id": "abc12345",
+  "revision": 2,
+  "distances": [1240.5, 82.0]
+}
+```
+
+Distances are pen-down millimetres for each uninterrupted run. The browser
+parses the uploaded PLOB in a Web Worker, builds cumulative polyline distances,
+and paints only the newly completed range onto a canvas. A WebSocket tick is a
+small scalar message, for example:
+
+```json
+{ "type": "plot_trace", "job_id": "abc12345", "revision": 2, "distance": 82.4 }
+```
+
+This keeps live-trace memory and rendering work on the client, removes geometry
+from WebSocket traffic, and lets the feature work for the 95,430-path / roughly
+one-million-point test PLOB used to verify the change.
+
+### Persistence and reconnect behaviour
+
+| Event | Result |
 |---|---|
-| Backend | Python 3.13, FastAPI, Uvicorn (uvloop + httptools) |
+| Browser refresh or laptop disconnect | Plot continues; the UI reconnects, refetches the PLOB, and rebuilds the trace from current telemetry |
+| Manual or automatic pause | A resume SVG is flushed to disk with the pen raised |
+| Pi service restart while paused | Queue rehydrates from `state.json`; a valid resume SVG returns as a resumable paused job |
+| Cancel | The driver writes a resume checkpoint, raises the pen, returns home with `res_home`, and marks the job cancelled |
+| Browser cannot keep up with telemetry | Latest position/distance/lift value replaces the older pending value |
+
+### Memory boundaries—and the remaining limitation
+
+Completed changes reduce Pi memory pressure in several places:
+
+- uploads stream directly to disk;
+- preview calculation runs in a killable subprocess;
+- optimization runs in a single-worker subprocess queue;
+- the preview-result cache is capped and cleared at maintenance checkpoints;
+- trace geometry is parsed and held by the laptop, not duplicated on the Pi;
+- position, distance, and lift events are coalesced;
+- safe pause/rest/layer/job boundaries run garbage collection and Linux
+  `malloc_trim` where available.
+
+One important limitation remains: the current `pyaxidraw` execution call still
+loads and digests the active SVG/PLOB in Pi memory. The client-trace redesign
+removes the *second* geometry copy, but it does not make AxiDraw execution
+constant-memory. A future disk-backed streaming executor or bounded command
+spool is required for that final step. The README intentionally does not claim
+that work is complete.
+
+### Technology map
+
+| Layer | Implementation |
+|---|---|
+| Backend | Python 3.13, FastAPI, Uvicorn (`uvloop` + `httptools`) |
 | Plotter control | `pyaxidraw` Python API (not the `axicli` CLI) |
-| Optimization | `vpype` CLI invoked as a subprocess (cancel-killable) for optional pre-plot path optimization; per-job cache reused across re-plots |
+| Optimization | `vpype` subprocess; single-worker queue and per-job cache |
 | Frontend | Vanilla HTML + CSS + JavaScript, no build step |
-| Transport | HTTP + WebSocket |
-| State | In-memory, broadcast via `asyncio.Queue` |
-| Process mgmt | systemd (`plotterhub.service`) |
-| Persistence | Uploaded SVGs + resume SVGs on disk; `config.json` for plotter model; `state.json` for the job queue (so a paused plot survives a service restart) |
+| Client trace | Web Worker geometry parser + canvas incremental renderer |
+| Transport | HTTP uploads/API + WebSocket state and coalesced telemetry |
+| Process management | systemd (`plotterhub.service`) |
+| Persistence | Uploaded and resume SVGs, `config.json`, and atomic `state.json` |
 
 Key module layout:
 
 ```
 app/
-  main.py           # FastAPI routes, /upload, /plot, /pause, /resume, /continue,
-                    # /cancel, /settings, /ws/state
+  main.py           # FastAPI UI/API routes, upload streaming, queue controls
   plot_worker.py    # plot + resume + homing worker thread,
-                    # button-poll and position-poll threads, preview cache
+                    # lift telemetry/rests, button/position polls, maintenance
+  plan_queue.py     # single-worker eager preview/estimate queue
+  optimize_queue.py # single-worker optimization queue and cache coordination
   preview_runner.py # subprocess entry point for pyaxidraw preview mode
   svg_optimize.py   # vpype subprocess wrapper for optional pre-plot optimization
-  svg_utils.py      # Inkscape-layer parsing, filter, paper transform
-  state.py          # in-memory state + WebSocket broadcast
+  svg_utils.py      # PLOB validation, layer filtering, transforms, restart point
+  state.py          # queue state + coalesced WebSocket telemetry
+  camera.py         # CSI / USB camera detection and bounded MJPEG stream
+  system_metrics.py # lightweight /proc CPU, RAM, and swap telemetry
   config.py         # plotter model config, persisted to config.json
   updates.py        # self-update: remote version check + guarded apply
-static/             # index.html, app.js, style.css
+static/             # control desk; Web Worker parser and canvas trace renderer
+tools/
+  plan_svg.py       # workstation SVG → PLOB planner
+  planner_companion.py # localhost planner + reverse proxy to the Pi
 systemd/            # plotterhub.service (template)
 scripts/            # plotterhub-update.in (self-update helper template)
 install.sh          # idempotent installer
 uploads/            # gitignored; uploaded SVGs and per-stage filtered / resume files
 ```
+
+### Recent architecture changes
+
+| Version | Change |
+|---|---|
+| 1.5.8 | Added the localhost planning companion as a reverse proxy, avoiding modern Chrome private-network blocking while keeping local planning token-free and same-origin |
+| 1.6.0 | Moved live-trace geometry parsing and rendering to the browser; Pi state and WebSocket traffic now contain scalar progress only |
+| 1.6.1 | Replaced the decorative three-hand clock with a one-hand lift-budget gauge and added coalesced per-lift telemetry without per-lift disk writes |
 
 ## Development
 
@@ -395,6 +524,16 @@ Never restart the service mid-plot — Python can't kill a thread, so a SIGTERM 
 ## Known limitations
 
 - No live progress while `plot_run` is in its ~18s pre-motion setup phase (EBB version query, servo init, path planning) — pyaxidraw doesn't expose progress events until motion starts.
+- Exact orange stroke reconstruction currently requires a validated preplanned
+  PLOB. A raw **Plan on Pi** job still reports the live pen cursor, but the
+  browser does not have the driver's final ordered digest geometry.
+- The browser-side trace removes the Pi's duplicate geometry copy, but
+  `pyaxidraw` still loads the active execution document. Extremely large PLOBs
+  can therefore still raise Pi RAM and swap usage until a streaming executor is
+  implemented.
+- Trace distance is held in memory rather than `state.json`; refreshing the
+  browser is supported, but restarting the Pi service resets the orange overlay
+  even though a paused job itself can still resume from disk.
 
 ## License
 

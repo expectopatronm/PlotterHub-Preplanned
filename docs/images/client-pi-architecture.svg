@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="760" viewBox="0 0 1400 760" role="img" aria-labelledby="title desc">
+  <title id="title">Plotter Hub laptop, Raspberry Pi, and plotter architecture</title>
+  <desc id="desc">The laptop plans a source SVG and renders live progress. The Raspberry Pi stores the complete job, controls the plotter, and sends only scalar telemetry. Plotting continues if the laptop disconnects.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#790724"/></marker>
+    <filter id="shadow" x="-10%" y="-10%" width="130%" height="140%"><feDropShadow dx="7" dy="8" stdDeviation="0" flood-color="#790724" flood-opacity=".2"/></filter>
+    <style>
+      .title{font:700 34px Arial,sans-serif;fill:#110e0a}.sub{font:700 19px Arial,sans-serif;fill:#790724}.box{fill:#faebd4;stroke:#790724;stroke-width:3}.cell{fill:#fff8ea;stroke:#790724;stroke-width:2}.label{font:700 20px Arial,sans-serif;fill:#110e0a}.body{font:16px Arial,sans-serif;fill:#3b2924}.tiny{font:14px ui-monospace,Consolas,monospace;fill:#790724}.arrow{fill:none;stroke:#790724;stroke-width:4;marker-end:url(#arrow)}.telemetry{stroke:#f15a30;stroke-dasharray:10 8}.pill{fill:#790724}.pillText{font:700 15px Arial,sans-serif;fill:#faebd4;letter-spacing:.06em}.note{fill:#f15a30}.noteText{font:700 16px Arial,sans-serif;fill:#faebd4}
+    </style>
+  </defs>
+  <rect width="1400" height="760" fill="#fff3e2"/>
+  <text x="60" y="58" class="title">PLOTTER HUB · SPLIT RESPONSIBILITY ARCHITECTURE</text>
+  <text x="60" y="90" class="sub">Laptop prepares and visualizes · Pi executes and protects the physical machine</text>
+
+  <g filter="url(#shadow)">
+    <rect x="55" y="130" width="475" height="520" rx="24" class="box"/>
+    <rect x="575" y="130" width="520" height="520" rx="24" class="box"/>
+    <rect x="1140" y="245" width="205" height="290" rx="24" class="box"/>
+  </g>
+  <rect x="75" y="150" width="150" height="38" rx="19" class="pill"/><text x="150" y="176" text-anchor="middle" class="pillText">LAPTOP</text>
+  <rect x="595" y="150" width="190" height="38" rx="19" class="pill"/><text x="690" y="176" text-anchor="middle" class="pillText">RASPBERRY PI</text>
+  <rect x="1160" y="265" width="165" height="38" rx="19" class="pill"/><text x="1242" y="291" text-anchor="middle" class="pillText">PLOTTER</text>
+
+  <rect x="85" y="215" width="415" height="110" rx="16" class="cell"/>
+  <text x="110" y="247" class="label">Local planning companion</text>
+  <text x="110" y="276" class="body">Converts the source SVG into a validated,</text>
+  <text x="110" y="300" class="body">model-specific AxiDraw PLOB before upload.</text>
+
+  <rect x="85" y="350" width="415" height="125" rx="16" class="cell"/>
+  <text x="110" y="382" class="label">Browser + Web Worker</text>
+  <text x="110" y="411" class="body">Parses PLOB polylines off the UI thread.</text>
+  <text x="110" y="435" class="body">Renders the orange trace and pen cursor.</text>
+  <text x="110" y="459" class="tiny">No geometry transfer or path-count trace cutoff</text>
+
+  <rect x="85" y="500" width="415" height="115" rx="16" class="cell"/>
+  <text x="110" y="532" class="label">Optional monitor</text>
+  <text x="110" y="561" class="body">The tab may close, Wi-Fi may drop, or the</text>
+  <text x="110" y="585" class="body">laptop may sleep after the job is uploaded.</text>
+
+  <rect x="605" y="215" width="460" height="100" rx="16" class="cell"/>
+  <text x="630" y="247" class="label">FastAPI control service</text>
+  <text x="630" y="276" class="body">Queue, settings, WebSocket, camera, metrics, API</text>
+  <text x="630" y="299" class="tiny">WebSocket: distance · x/y · pen state · lift count</text>
+
+  <rect x="605" y="340" width="460" height="115" rx="16" class="cell"/>
+  <text x="630" y="372" class="label">Disk-backed job + checkpoints</text>
+  <text x="630" y="401" class="body">Source/PLOB, resume SVG, queue state, estimates</text>
+  <text x="630" y="425" class="tiny">Uploads stream to disk · queue survives restart</text>
+
+  <rect x="605" y="480" width="460" height="135" rx="16" class="cell"/>
+  <text x="630" y="512" class="label">AxiDraw worker + safety logic</text>
+  <text x="630" y="541" class="body">USB motion, servo lifts, pause/resume, homing,</text>
+  <text x="630" y="565" class="body">lift-count cooling, motor-hold verification.</text>
+  <text x="630" y="590" class="tiny">Current limit: driver still loads execution PLOB in RAM</text>
+
+  <g transform="translate(1181 328)">
+    <rect x="0" y="0" width="123" height="92" rx="10" fill="#f15a30" stroke="#790724" stroke-width="3"/>
+    <path d="M18 65h87M28 65V33h67v32M38 33V18h47v15" fill="none" stroke="#faebd4" stroke-width="6" stroke-linejoin="round"/>
+    <circle cx="35" cy="76" r="8" fill="#790724"/><circle cx="90" cy="76" r="8" fill="#790724"/>
+    <path d="M61 18v-22m0 0 10 10M61-4 51 6" fill="none" stroke="#790724" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <text x="1242" y="457" text-anchor="middle" class="label">EBB USB motion</text>
+  <text x="1242" y="484" text-anchor="middle" class="body">Motors + pen servo</text>
+
+  <path d="M500 270H605" class="arrow"/>
+  <rect x="506" y="225" width="94" height="31" rx="15" class="note"/><text x="553" y="247" text-anchor="middle" class="noteText">PLOB</text>
+  <path d="M1065 548C1120 548 1110 420 1168 420" class="arrow"/>
+  <path d="M605 410C555 410 555 410 500 410" class="arrow telemetry"/>
+
+  <rect x="395" y="682" width="610" height="48" rx="24" class="pill"/>
+  <text x="700" y="713" text-anchor="middle" class="pillText">EXECUTION NEVER DEPENDS ON THE LAPTOP REMAINING CONNECTED</text>
+</svg>
