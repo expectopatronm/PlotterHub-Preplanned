@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [int]$Port = 38473,
+    [string]$PlotterHubUrl = "http://[2003:cc:5f20:7d3:ba27:ebff:feec:87a3]",
     [string[]]$AllowedOrigin = @(
         "http://my-raspi.local",
         "http://plotterhub.local",
@@ -40,7 +41,11 @@ if (-not $AllowedOrigin.Count) {
     throw "At least one Plotter Hub origin must be allowed."
 }
 
-$plannerArguments = @((Join-Path $PSScriptRoot "planner_companion.py"), "--port", $Port)
+$plannerArguments = @(
+    (Join-Path $PSScriptRoot "planner_companion.py"),
+    "--port", $Port,
+    "--plotterhub-url", $PlotterHubUrl
+)
 foreach ($origin in $AllowedOrigin) {
     $plannerArguments += @("--allow-origin", $origin)
 }

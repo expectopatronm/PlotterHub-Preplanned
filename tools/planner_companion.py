@@ -1,6 +1,8 @@
 """Local HTTP companion that plans SVGs for the Pi-hosted Plotter Hub UI."""
 
 import argparse
+import http.client
+import json
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +17,7 @@ except ImportError:
 
 MAX_UPLOAD_BYTES = 256 * 1024 * 1024
 PLAN_LOCK = threading.Lock()
+DEFAULT_PLOTTERHUB_URL = "http://[2003:cc:5f20:7d3:ba27:ebff:feec:87a3]"
 DEFAULT_ALLOWED_ORIGINS = (
     "http://my-raspi.local",
     "http://plotterhub.local",
@@ -59,24 +62,24 @@ class PlannerHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
-        if urlparse(self.path).path != "/health":
-            self._error(404, "Not found")
+        if urlparse(self.path).path == "/health":
+            if not self._origin_allowed():
+                self._error(403, "Planner request origin is not allowed")
+                return
+            body = b'{"ok":true}'
+            self.send_response(200)
+            self._cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
-        if not self._origin_allowed():
-            self._error(403, "Planner request origin is not allowed")
-            return
-        body = b'{"ok":true}'
-        self.send_response(200)
-        self._cors()
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self._proxy_to_plotterhub()
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path != "/plan":
-            self._error(404, "Not found")
+            self._proxy_to_plotterhub()
             return
         if not self._origin_allowed():
             self._error(403, "Planner request origin is not allowed")
@@ -121,6 +124,67 @@ class PlannerHandler(BaseHTTPRequestHandler):
         finally:
             PLAN_LOCK.release()
 
+    def do_PATCH(self) -> None:
+        self._proxy_to_plotterhub()
+
+    def do_DELETE(self) -> None:
+        self._proxy_to_plotterhub()
+
+    def _proxy_to_plotterhub(self) -> None:
+        """Stream one browser request to the configured PlotterHub server."""
+        target = urlparse(self.server.plotterhub_url)
+        connection = http.client.HTTPConnection(
+            target.hostname, target.port or 80, timeout=120)
+        try:
+            connection.putrequest(
+                self.command, self.path, skip_host=True, skip_accept_encoding=True)
+            for key, value in self.headers.items():
+                if key.lower() not in {"host", "connection", "accept-encoding"}:
+                    connection.putheader(key, value)
+            connection.putheader("Host", target.netloc)
+            connection.putheader("Accept-Encoding", "identity")
+            connection.endheaders()
+
+            remaining = int(self.headers.get("Content-Length", "0"))
+            while remaining:
+                chunk = self.rfile.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    raise ConnectionError("Browser upload ended early")
+                connection.send(chunk)
+                remaining -= len(chunk)
+
+            response = connection.getresponse()
+            body = None
+            if (self.command == "GET" and urlparse(self.path).path == "/"
+                    and "text/html" in (response.getheader("Content-Type") or "")):
+                body = response.read()
+                config = (
+                    "<script>window.PLOTTERHUB_ORIGIN="
+                    f"{json.dumps(self.server.plotterhub_url.rstrip('/'))};</script>"
+                ).encode()
+                body = body.replace(b"<head>", b"<head>" + config, 1)
+
+            self.send_response(response.status, response.reason)
+            for key, value in response.getheaders():
+                if key.lower() not in {"connection", "transfer-encoding", "content-length"}:
+                    self.send_header(key, value)
+            if body is not None:
+                self.send_header("Content-Length", str(len(body)))
+            elif response.getheader("Content-Length"):
+                self.send_header("Content-Length", response.getheader("Content-Length"))
+            self.end_headers()
+
+            if body is not None:
+                self.wfile.write(body)
+            else:
+                while chunk := response.read(1024 * 1024):
+                    self.wfile.write(chunk)
+        except Exception as error:
+            if not self.wfile.closed:
+                self._error(502, f"PlotterHub proxy failed: {error}")
+        finally:
+            connection.close()
+
     def log_message(self, format_string: str, *args) -> None:
         print(f"{self.client_address[0]} - {format_string % args}")
 
@@ -129,10 +193,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=38473)
     parser.add_argument("--allow-origin", action="append", dest="allowed_origins")
+    parser.add_argument("--plotterhub-url", default=DEFAULT_PLOTTERHUB_URL)
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), PlannerHandler)
     server.allowed_origins = frozenset(args.allowed_origins or DEFAULT_ALLOWED_ORIGINS)
+    server.plotterhub_url = args.plotterhub_url
     print(f"Plotter Hub local planner: http://127.0.0.1:{args.port}", flush=True)
+    print(f"Proxying Plotter Hub: {server.plotterhub_url}", flush=True)
     print(f"Allowed Plotter Hub origins: {', '.join(sorted(server.allowed_origins))}", flush=True)
     print("Keep this window open while using Plan locally. Press Ctrl+C to stop.", flush=True)
     server.serve_forever()

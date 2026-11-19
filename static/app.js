@@ -38,7 +38,7 @@ const servoRestNote = $("servo-rest-note");
 const activeSummaryStatus = $("active-summary-status");
 const activeSummaryTitle = $("active-summary-title");
 const activeSummaryFile = $("active-summary-file");
-const LOCAL_PLANNER_URL = "http://127.0.0.1:38473";
+const LOCAL_PLANNER_URL = window.PLOTTERHUB_ORIGIN ? "" : "http://127.0.0.1:38473";
 
 function planningMode() {
   return document.querySelector("input[name='planning-mode']:checked")?.value || "local";
@@ -2703,8 +2703,9 @@ function applyPenCursor() {
 // ───── WebSocket ─────────────────────────────────────────────────────────
 
 function connectWs() {
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = new WebSocket(`${proto}//${location.host}/ws/state`);
+  const httpOrigin = window.PLOTTERHUB_ORIGIN || location.origin;
+  const wsOrigin = httpOrigin.replace(/^http/, "ws");
+  const ws = new WebSocket(`${wsOrigin}/ws/state`);
   function setConnection(online) {
     document.body.classList.toggle("online", online);
     document.querySelector(".machine-label").textContent = online ? "Plotter connected" : "Disconnected";

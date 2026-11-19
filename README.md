@@ -320,16 +320,16 @@ For a seamless browser workflow, start the local companion instead:
 ```
 
 Keep that terminal open and select **Plan locally** below the Plotter Hub upload
-area. The browser sends the source SVG only to the companion bound to
-`127.0.0.1`; the companion returns a Plob, and the browser uploads that Plob to
-the Pi automatically. No token is required. The companion accepts browser
-requests only from the configured Plotter Hub origins (`http://my-raspi.local`,
-`http://plotterhub.local`, and the configured Pi IPv6 URL by default).
+area. Open `http://127.0.0.1:38473/` so the companion can proxy the Plotter Hub
+UI and keep local planning same-origin. The browser sends the source SVG only
+to the companion; it returns a Plob and forwards that Plob to the Pi
+automatically. No token is required. Direct Pi pages remain accepted from the
+configured Plotter Hub origins for older browsers without local-network
+restrictions.
 **Plan on Pi** retains the original server-side workflow.
 
-The local option currently requires opening Plotter Hub over plain HTTP on the
-trusted LAN, as in the default installation. If Plotter Hub is placed behind
-HTTPS, browser mixed-content policy may block the HTTP localhost companion.
+The localhost companion page is the supported route for **Plan locally** on
+modern browsers, which block insecure LAN pages from calling loopback services.
 
 Upload `output.plob.svg` normally. Geometry and optimization settings are fixed
 by the digest, while plot speed, acceleration, pause, resume, and cancel remain
