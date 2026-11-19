@@ -303,7 +303,15 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem 0; color: #666; }
   border-top: 3px solid currentColor;
   box-shadow: 0 1px 0 rgba(255,255,255,.85);
 }
-.resume-position-line span,.resume-position-line output {
+.resume-position-labels {
+  position: absolute;
+  z-index: 13;
+  height: 24px;
+  transform: translateY(-50%);
+  color: #b20f3b;
+  pointer-events: none;
+}
+.resume-position-labels span,.resume-position-labels output {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
@@ -315,12 +323,13 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem 0; color: #666; }
   font: 700 11px/1.1 DeskSans,sans-serif;
   white-space: nowrap;
 }
-.resume-position-line span { left: .35em; }
-.resume-position-line output { right: .35em; }
+.resume-position-labels span { right: calc(100% + .65em); }
+.resume-position-labels output { left: calc(100% + .65em); }
 .resume-position-line.saving { opacity: .55; }
+.svg-preview:has(.resume-position-line.saving) .resume-position-labels { opacity: .55; }
 .resume-position-line:focus-visible { outline: none; }
 .resume-position-line:focus-visible::before { border-top-width: 4px; }
-.featured-preview .resume-position-line { display: none; }
+.featured-preview :is(.resume-position-line,.resume-position-labels) { display: none; }
 
 .plot-info {
   margin-top: 0.75rem;

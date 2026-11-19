@@ -618,12 +618,14 @@ function setPreviewPan(preview, x = 0, y = 0) {
   preview.dataset.panY = String(y);
   preview.style.setProperty("--pan-x", `${x}px`);
   preview.style.setProperty("--pan-y", `${y}px`);
+  positionResumePositionLabels(preview);
 }
 
 function setPreviewZoom(preview, zoom) {
   const bounded = Math.max(0.25, Math.min(4, zoom));
   preview.style.setProperty("--zoom", bounded);
   preview.classList.toggle("can-pan", bounded > 1);
+  positionResumePositionLabels(preview);
   if (bounded <= 1) setPreviewPan(preview);
 }
 
@@ -1115,7 +1117,7 @@ function renderPreview(card, job) {
   const previewEl = card.querySelector(".svg-preview");
   previewEl.classList.toggle("preplanned", !!job.preplanned);
   if (!previewEl.dataset.rendered) {
-    previewEl.innerHTML = `<div class="paper"><div class="paper-margins" hidden></div><div class="paper-content">${ctx.svg.text}</div><div class="pen-cursor" hidden></div><div class="resume-position-line" role="slider" tabindex="0" hidden><span>${t("resume_position.label")}</span><output></output></div></div>`;
+    previewEl.innerHTML = `<div class="paper"><div class="paper-margins" hidden></div><div class="paper-content">${ctx.svg.text}</div><div class="pen-cursor" hidden></div><div class="resume-position-line" role="slider" tabindex="0" hidden></div></div><div class="resume-position-labels" hidden><span>${t("resume_position.label")}</span><output></output></div>`;
     previewEl.dataset.rendered = "1";
     bindResumePositionLine(card);
   }
@@ -1126,8 +1128,8 @@ function renderPreview(card, job) {
   // Optional paper stock (API-set), right-aligned opposite the size.
   card.querySelector(".preview-paper-name").textContent = job.paper_name || "";
   syncPreviewLayers(card, job);
-  updatePreviewTransform(card, job);
   updateResumePositionLine(card, job);
+  updatePreviewTransform(card, job);
 }
 
 function setResumePositionLine(line, yMm, paperHeightMm) {
@@ -1137,15 +1139,31 @@ function setResumePositionLine(line, yMm, paperHeightMm) {
   line.setAttribute("aria-valuemin", "0");
   line.setAttribute("aria-valuemax", String(paperHeightMm));
   line.setAttribute("aria-valuenow", y.toFixed(1));
-  line.querySelector("output").textContent = `${y.toFixed(1)} mm`;
+  line.closest(".svg-preview").querySelector(".resume-position-labels output").textContent = `${y.toFixed(1)} mm`;
+  positionResumePositionLabels(line.closest(".svg-preview"));
+}
+
+function positionResumePositionLabels(preview) {
+  const line = preview?.querySelector(".resume-position-line:not([hidden])");
+  const labels = preview?.querySelector(".resume-position-labels:not([hidden])");
+  const paper = line?.closest(".paper");
+  if (!line || !labels || !paper) return;
+  const previewRect = preview.getBoundingClientRect();
+  const paperRect = paper.getBoundingClientRect();
+  const lineRect = line.getBoundingClientRect();
+  labels.style.left = `${paperRect.left - previewRect.left}px`;
+  labels.style.top = `${lineRect.top + lineRect.height / 2 - previewRect.top}px`;
+  labels.style.width = `${paperRect.width}px`;
 }
 
 function updateResumePositionLine(card, job) {
   const line = card.querySelector(".resume-position-line");
+  const labels = card.querySelector(".resume-position-labels");
   if (!line) return;
   const visible = job.status === "paused" && job.job_id === serverState.active_id &&
     job.preplanned && !!job.resume_path;
   line.hidden = !visible;
+  labels.hidden = !visible;
   if (!visible || line.dataset.dragging === "1") return;
   const position = serverState.last_pen_position;
   const currentY = position?.job_id === job.job_id ? position.paper_y_mm : null;
@@ -1410,8 +1428,12 @@ function updatePreviewTransform(card, job) {
   const cs = getComputedStyle(previewEl);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const resumeLabels = previewEl.querySelector(".resume-position-labels:not([hidden])");
+  const labelGutter = resumeLabels
+    ? Math.max(...[...resumeLabels.children].map((el) => el.getBoundingClientRect().width)) + 12
+    : 0;
   // The queue view may be hidden while the dashboard still needs its preview.
-  const availW = (previewEl.clientWidth || 300) - padX;
+  const availW = (previewEl.clientWidth || 300) - padX - labelGutter * 2;
   const availH = (previewEl.clientHeight || 360) - padY;
   if (availW <= 0 || availH <= 0) return;
   const mmToPx = Math.min(availW / extentW, availH / extentH);
@@ -1429,6 +1451,7 @@ function updatePreviewTransform(card, job) {
     content.style.transform = "rotate(90deg)";
     margins.hidden = true;
     fitPreviewArtwork(previewEl, availW, availH);
+    positionResumePositionLabels(previewEl);
     return;
   }
 
@@ -1448,11 +1471,18 @@ function updatePreviewTransform(card, job) {
   margins.style.right = `${(mr / w) * 100}%`;
   margins.style.bottom = `${(mb / h) * 100}%`;
   fitPreviewArtwork(previewEl, availW, availH);
+  positionResumePositionLabels(previewEl);
 }
 
 // Use screen coordinates to include the SVG viewBox, rotation and offsets.
 function fitPreviewArtwork(preview, width, height) {
   if (!preview.clientWidth || !preview.clientHeight) return;
+  if (preview.querySelector(".resume-position-labels:not([hidden])")) {
+    preview.style.setProperty("--art-scale", "1");
+    preview.style.setProperty("--art-x", "0px");
+    preview.style.setProperty("--art-y", "0px");
+    return;
+  }
   const svg = preview.querySelector(".paper-content svg");
   if (!svg) return;
   preview.classList.add("measuring");
