@@ -349,15 +349,26 @@ The first message after `accept()` is always a full `state` snapshot:
   "queue": [ /* job records */ ],
   "active_id": "abc12345",
   "awaiting_next_job": false,
+  "plot_trace": {
+    "job_id": "abc12345",
+    "revision": 2,
+    "distances": [1240.5, 82.0]
+  },
   "status": "plotting",
   "error": null
 }
 ```
 
-Subsequent messages are either further `state` updates (whenever the queue or any job changes) or pen-position ticks:
+`plot_trace.distances` contains pen-down millimetres completed in each run. It
+never contains SVG coordinates; clients reconstruct geometry from the uploaded
+preplanned PLOB.
+
+Subsequent messages are further `state` updates, pen-position ticks, or a
+coalesced scalar trace-progress tick:
 
 ```jsonc
 { "type": "position", "x_mm": 123.4, "y_mm": 56.7, "pen_down": true }
+{ "type": "plot_trace", "job_id": "abc12345", "revision": 2, "distance": 82.4 }
 ```
 
 Clients should switch on `type` and treat unknown types as forward-compat noise.

@@ -151,7 +151,9 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 - Pre-plot estimate: time, pen-down distance, total distance, pen lifts
 - Progress bar with remaining-time based on the estimate
 - Current-job and up-next sections on the dashboard, both linking to job setup
-- Live pencil cursor and orange completed-stroke overlay on the preview
+- Live pencil cursor and orange completed-stroke overlay on the preview. For
+  locally preplanned PLOBs, the browser reconstructs the trace in a Web Worker;
+  the Pi retains and streams only scalar distance and position telemetry.
 - Animated next-rest / cooling countdown in the active-job control bar
 - UI Pause / Resume / Cancel — cancel returns to origin via `res_home`
 - Zoomable, pannable job preview with a draggable restart line for choosing
@@ -163,6 +165,8 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 - Runs as a systemd service under the user who invoked `install.sh`
 - In-app self-update: checks GitHub for new releases and updates with one click (Settings → About & Updates), guarded so it never runs mid-plot or over local changes
 - Plot worker runs in a thread; preview runs in a subprocess (cancel-killable)
+- Live-trace geometry is held and rendered by the client, so artwork complexity
+  does not add a second in-memory path copy on the Pi
 - In-memory preview cache — same SVG + same params skips the ~20–30s planning pass
 - Graceful shutdown on service stop: pauses any in-flight plot so the pen is raised and the resume SVG is flushed
 

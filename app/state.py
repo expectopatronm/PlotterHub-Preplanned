@@ -75,7 +75,7 @@ _awaiting_next_job: bool = False
 _pause_at_pen_up_pending: bool = False
 _last_pen_position: dict | None = None
 _plot_trace_lock = threading.Lock()
-_plot_trace: dict = {"job_id": None, "revision": 0, "runs": []}
+_plot_trace: dict = {"job_id": None, "revision": 0, "distances": []}
 _error: str | None = None
 
 _clients: set = set()
@@ -417,8 +417,7 @@ def broadcast() -> None:
 
 def plot_trace_status() -> dict:
     with _plot_trace_lock:
-        return {"job_id": _plot_trace["job_id"], "revision": _plot_trace["revision"],
-                "distances": [run["distance"] for run in _plot_trace["runs"]]}
+        return deepcopy(_plot_trace)
 
 
 def plot_trace_snapshot() -> dict:
@@ -426,23 +425,24 @@ def plot_trace_snapshot() -> dict:
         return deepcopy(_plot_trace)
 
 
-def start_plot_trace(job_id: str, paths: list, reset: bool) -> None:
+def start_plot_trace(job_id: str, reset: bool) -> None:
+    """Start a telemetry run without retaining the plot geometry on the Pi."""
     with _plot_trace_lock:
         if reset or _plot_trace["job_id"] != job_id:
             _plot_trace["job_id"] = job_id
-            _plot_trace["runs"] = []
-        _plot_trace["runs"].append({"paths": paths, "distance": 0.0})
+            _plot_trace["distances"] = []
+        _plot_trace["distances"].append(0.0)
         _plot_trace["revision"] += 1
     _broadcast()
 
 
 def update_plot_trace(job_id: str, distance: float) -> None:
     with _plot_trace_lock:
-        if _plot_trace["job_id"] != job_id or not _plot_trace["runs"]:
+        if _plot_trace["job_id"] != job_id or not _plot_trace["distances"]:
             return
-        if distance <= _plot_trace["runs"][-1]["distance"]:
+        if distance <= _plot_trace["distances"][-1]:
             return
-        _plot_trace["runs"][-1]["distance"] = distance
+        _plot_trace["distances"][-1] = distance
         payload = {"type": "plot_trace", "job_id": job_id,
                    "revision": _plot_trace["revision"], "distance": max(0.0, distance)}
     _enqueue_event(payload, "plot_trace")

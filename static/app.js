@@ -471,6 +471,7 @@ function renderQueue() {
       cardEls.get(id).remove();
       cardEls.delete(id);
       cardCtx.delete(id);
+      traceGeometry.delete(id);
     }
   }
   // Append/move cards in order
@@ -2560,107 +2561,156 @@ const PEN_POSITION_STATUSES = new Set([
 ]);
 
 let plotTrace = null;
-let traceRequest = null;
-const tracePlayback = new WeakMap();
+const traceGeometry = new Map();
+
+function buildTraceGeometry(jobId, svgText) {
+  if (traceGeometry.has(jobId)) return traceGeometry.get(jobId);
+  const promise = new Promise((resolve, reject) => {
+    const source = `
+      onmessage = ({data}) => {
+        const lines = [];
+        const tagPattern = /<polyline\\b[^>]*>/gi;
+        const pointPattern = /\\bpoints\\s*=\\s*(["'])(.*?)\\1/i;
+        const numberPattern = /[-+]?(?:\\d*\\.?\\d+)(?:[eE][-+]?\\d+)?/g;
+        let offset = 0;
+        for (const tag of data.match(tagPattern) || []) {
+          const attribute = tag.match(pointPattern);
+          if (!attribute) continue;
+          const values = (attribute[2].match(numberPattern) || []).map(Number);
+          if (values.length < 4) continue;
+          const points = new Float32Array(values);
+          let length = 0;
+          for (let i = 2; i < points.length; i += 2) {
+            length += Math.hypot(points[i] - points[i - 2], points[i + 1] - points[i - 1]);
+          }
+          if (!length) continue;
+          lines.push({points, offset, length});
+          offset += length;
+        }
+        postMessage({lines, total: offset}, lines.map(line => line.points.buffer));
+      };
+    `;
+    const workerUrl = URL.createObjectURL(new Blob([source], {type: "text/javascript"}));
+    const worker = new Worker(workerUrl);
+    worker.onmessage = ({data}) => {
+      worker.terminate();
+      URL.revokeObjectURL(workerUrl);
+      resolve(data);
+    };
+    worker.onerror = (error) => {
+      worker.terminate();
+      URL.revokeObjectURL(workerUrl);
+      reject(error);
+    };
+    worker.postMessage(svgText);
+  });
+  traceGeometry.set(jobId, promise);
+  return promise;
+}
+
+function drawPolylineRange(ctx, line, start, end) {
+  const points = line.points;
+  let travelled = line.offset;
+  for (let i = 2; i < points.length; i += 2) {
+    const x1 = points[i - 2], y1 = points[i - 1];
+    const x2 = points[i], y2 = points[i + 1];
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const segmentEnd = travelled + length;
+    if (length && segmentEnd > start && travelled < end) {
+      const from = Math.max(0, (start - travelled) / length);
+      const to = Math.min(1, (end - travelled) / length);
+      ctx.moveTo(x1 + (x2 - x1) * from, y1 + (y2 - y1) * from);
+      ctx.lineTo(x1 + (x2 - x1) * to, y1 + (y2 - y1) * to);
+    }
+    travelled = segmentEnd;
+    if (travelled >= end) break;
+  }
+}
+
+function drawTraceRange(playback, start, end) {
+  if (end <= start) return;
+  const {ctx, geometry} = playback;
+  ctx.beginPath();
+  while (playback.index < geometry.lines.length) {
+    const line = geometry.lines[playback.index];
+    const lineEnd = line.offset + line.length;
+    if (lineEnd <= start) { playback.index++; continue; }
+    if (line.offset >= end) break;
+    drawPolylineRange(ctx, line, start, end);
+    if (lineEnd <= end) playback.index++;
+    else break;
+  }
+  ctx.stroke();
+}
+
+function prepareTraceCanvas(paper, job, geometry) {
+  const content = paper.querySelector(".paper-content");
+  const artwork = content?.querySelector("svg");
+  if (!content || !artwork) return null;
+  let canvas = content.querySelector("canvas.plot-trace");
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.className = "plot-trace";
+    content.appendChild(canvas);
+  }
+  canvas.dataset.jobId = job.job_id;
+  const width = Math.max(1, content.clientWidth);
+  const height = Math.max(1, content.clientHeight);
+  const scale = Math.min(2, window.devicePixelRatio || 1);
+  const pixelWidth = Math.round(width * scale);
+  const pixelHeight = Math.round(height * scale);
+  const box = artwork.viewBox?.baseVal;
+  const signature = `${job.job_id}:${pixelWidth}:${pixelHeight}:${box?.x}:${box?.y}:${box?.width}:${box?.height}`;
+  if (canvas._trace?.signature === signature) return canvas._trace;
+  canvas.width = pixelWidth;
+  canvas.height = pixelHeight;
+  const ctx = canvas.getContext("2d");
+  const viewWidth = box?.width || Number.parseFloat(artwork.getAttribute("width")) || 1;
+  const viewHeight = box?.height || Number.parseFloat(artwork.getAttribute("height")) || 1;
+  const sx = pixelWidth / viewWidth;
+  const sy = pixelHeight / viewHeight;
+  ctx.setTransform(sx, 0, 0, sy, -(box?.x || 0) * sx, -(box?.y || 0) * sy);
+  ctx.strokeStyle = "#ed572a";
+  ctx.lineWidth = 1.6 / Math.max(width / viewWidth, height / viewHeight);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  canvas._trace = {signature, ctx, geometry, distance: 0, index: 0};
+  return canvas._trace;
+}
 
 function syncPlotTrace(status) {
-  if (!status?.job_id) {
-    plotTrace = null;
-    document.querySelectorAll(".plot-trace").forEach(node => node.remove());
-    return;
-  }
-  if (plotTrace?.job_id === status.job_id && plotTrace.revision === status.revision) {
-    status.distances.forEach((distance, i) => {
-      if (plotTrace.runs[i]) plotTrace.runs[i].distance = distance;
-    });
-    renderPlotTrace();
-    return;
-  }
-  const key = `${status.job_id}:${status.revision}`;
-  if (traceRequest === key) return;
-  traceRequest = key;
-  fetch('/plot-trace').then((response) => response.json()).then((trace) => {
-    if (serverState.plot_trace?.job_id !== trace.job_id ||
-        serverState.plot_trace?.revision !== trace.revision) return;
-    plotTrace = trace;
-    syncPlotTrace(serverState.plot_trace);
-  }).catch(console.error).finally(() => { if (traceRequest === key) traceRequest = null; });
+  plotTrace = status?.job_id ? status : null;
+  document.querySelectorAll("canvas.plot-trace").forEach((node) => {
+    if (!plotTrace || node.dataset.jobId !== plotTrace.job_id) node.remove();
+  });
+  if (plotTrace) renderPlotTrace();
 }
 
 function renderPlotTrace() {
   if (!plotTrace) return;
   const job = serverState.queue.find((item) => item.job_id === plotTrace.job_id);
-  if (!job) return;
-  const card = cardEls.get(job.job_id);
-  const targets = [card?.querySelector('.paper')];
-  if (featuredPreview.dataset.jobId === job.job_id) targets.push(featuredPreview.querySelector('.paper'));
-  for (const paper of targets.filter(Boolean)) {
-    let svg = paper.querySelector('.plot-trace');
-    const key = `${plotTrace.job_id}:${plotTrace.revision}`;
-    if (!svg || svg.dataset.key !== key) {
-      svg?.remove();
-      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', `0 0 ${job.paper_width_mm} ${job.paper_height_mm}`);
-      svg.setAttribute('preserveAspectRatio', 'none');
-      svg.classList.add('plot-trace');
-      svg.dataset.key = key;
-      const planned = document.createElementNS(svg.namespaceURI, "g");
-      planned.classList.add("trace-plan");
-      const drawn = document.createElementNS(svg.namespaceURI, "g");
-      drawn.classList.add("trace-drawn");
-      svg.append(planned, drawn);
-      plotTrace.runs.forEach((run, runIndex) => {
-        let offset = 0;
-        run.paths.forEach((points) => {
-          let length = 0;
-          for (let i = 1; i < points.length; i++) {
-            length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-          }
-          if (!length) return;
-          const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-          line.setAttribute('points', points.map((point) => point.join(',')).join(' '));
-          planned.appendChild(line.cloneNode(false));
-          line.dataset.run = runIndex;
-          line.dataset.offset = offset;
-          line.dataset.length = length;
-          line.setAttribute('stroke-dasharray', `${length} ${length}`);
-          drawn.appendChild(line);
-          offset += length;
-        });
-      });
-      paper.appendChild(svg);
+  const ctx = job && cardCtx.get(job.job_id);
+  if (!job || !job.preplanned || !ctx?.svg?.text) return;
+  const requestedJob = job.job_id;
+  buildTraceGeometry(requestedJob, ctx.svg.text).then((geometry) => {
+    if (plotTrace?.job_id !== requestedJob) return;
+    const distance = Math.min(geometry.total,
+      plotTrace.distances.reduce((total, value) => total + value, 0) / 25.4);
+    const card = cardEls.get(requestedJob);
+    const targets = [card?.querySelector(".paper")];
+    if (featuredPreview.dataset.jobId === requestedJob) targets.push(featuredPreview.querySelector(".paper"));
+    for (const paper of targets.filter(Boolean)) {
+      const playback = prepareTraceCanvas(paper, job, geometry);
+      if (!playback || playback.distance === distance) continue;
+      if (distance < playback.distance) {
+        playback.ctx.clearRect(-1e6, -1e6, 2e6, 2e6);
+        playback.distance = 0;
+        playback.index = 0;
+      }
+      drawTraceRange(playback, playback.distance, distance);
+      playback.distance = distance;
     }
-    // Only touch the current stroke and strokes crossed since the last tick.
-    // A cloned dashboard overlay gets its own playback cursor.
-    let playback = tracePlayback.get(svg);
-    if (!playback) {
-      playback = plotTrace.runs.map(() => ({lines: [], index: 0, distance: -1}));
-      for (const line of svg.querySelectorAll(".trace-drawn polyline")) {
-        playback[Number(line.dataset.run)].lines.push(line);
-        line.style.visibility = "hidden";
-      }
-      tracePlayback.set(svg, playback);
-    }
-    playback.forEach((run, i) => {
-      const distance = plotTrace.runs[i].distance;
-      if (distance === run.distance) return;
-      if (distance < run.distance) {
-        for (const line of run.lines.slice(0, run.index + 1)) line.style.visibility = "hidden";
-        run.index = 0;
-      }
-      run.distance = distance;
-      while (run.index < run.lines.length) {
-        const line = run.lines[run.index];
-        const length = Number(line.dataset.length);
-        const done = Math.min(length, distance - Number(line.dataset.offset));
-        if (done <= 0) break;
-        line.setAttribute("stroke-dashoffset", length - done);
-        line.style.visibility = "visible";
-        if (done < length) break;
-        run.index++;
-      }
-    });
-  }
+  }).catch(console.error);
 }
 
 function updatePenCursor(msg) {

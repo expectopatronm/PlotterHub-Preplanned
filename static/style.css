@@ -811,9 +811,6 @@ button:disabled { opacity: .45; cursor: default; }
 .featured-preview .paper { flex-shrink: 0; }
 .featured-preview.preplanned .paper-content polyline { fill: none; stroke: var(--ink); stroke-width: .01; }
 .plot-trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.plot-trace polyline { fill: none; stroke-width: .6; stroke-linejoin: round; }
-.plot-trace .trace-plan { stroke: #110e0a; }
-.plot-trace .trace-drawn { stroke: #ed572a; }
 .featured-preview .paper:has(.plot-trace) .paper-content { filter: grayscale(1); }
 .pen-cursor.pen-down { background: #ed572a; }
 .command-column { position: relative; isolation: isolate; min-width: 0; padding: 1.55vw 1.1vw 1.7vw 1.45vw; border-left: 2px solid; background: var(--pink); }
