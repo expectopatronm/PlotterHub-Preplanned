@@ -652,6 +652,16 @@
                 <span class="card-section-caret" aria-hidden="true">▼</span>
               </header>
               <div class="card-section-body">
+                <label class="field servo-rest-field">
+                  <span class="field-label" data-i18n="job.servo_rest_interval">Servo rest interval</span>
+                  <select class="servo-rest-interval">
+                    <option value="0" data-i18n="job.servo_rest_off">Off</option>
+                    <option value="15" selected data-i18n="job.servo_rest_15">Every 15 minutes</option>
+                    <option value="30" data-i18n="job.servo_rest_30">Every 30 minutes</option>
+                    <option value="45" data-i18n="job.servo_rest_45">Every 45 minutes</option>
+                  </select>
+                  <small data-i18n="job.servo_rest_hint">Raises the pen at the next lift and rests for 3 minutes.</small>
+                </label>
                 <div class="multi-layer-options" hidden>
                   <label class="inline-check">
                     <input type="checkbox" class="pause-between-layers" checked />

@@ -90,6 +90,7 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 - Paper presets (A0–A5, B0–B5, Letter, Legal, Ledger, ANSI C–E, Custom) + orientation
 - 4-sided margins and fit-content-to-page
 - Configurable pen-down / pen-up speed and acceleration
+- Per-job servo cooling rests: off or every 15, 30, or 45 minutes
 - Optional [vpype](https://vpype.readthedocs.io/) optimization (linemerge / linesimplify / linesort / reloop) before plotting; cached per job and reused across re-plots
 
 **During the plot**

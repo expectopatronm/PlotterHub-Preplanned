@@ -74,6 +74,7 @@ All fields are optional. Unspecified booleans, speeds, and `selected` flags fall
   "pause_between_layers": true,       // Pause for pen change between selected layers (multi-layer only).
   "pause_after_job":      true,       // Pause after this job finishes (paper / pen swap before next).
   "delete_on_complete":   false,      // Auto-remove the job and its uploaded SVG once complete.
+  "servo_rest_interval_minutes": 15,  // 0 (off), 15, 30, or 45; each rest lasts 3 minutes.
 
   // Request-only directive (not stored on the job record). When `true` AND
   // no other job is in a runnable or in-progress state (queued / paused /
@@ -287,6 +288,7 @@ Editable fields:
 | `speed_pendown`, `speed_penup` | int | 1–110 |
 | `acceleration` | int | 1–100 |
 | `pause_between_layers`, `pause_after_job`, `delete_on_complete` | bool | |
+| `servo_rest_interval_minutes` | int | `0`, `15`, `30`, or `45` |
 | `optimize_svg` | bool | Run the vpype optimization pipeline before planning. |
 | `optimize_svg_tolerance_mm` | number | 0.01–10.0 |
 | `optimize_svg_linemerge`, `optimize_svg_linesimplify`, `optimize_svg_linesort`, `optimize_svg_reloop` | bool | Per-step toggles for the vpype pipeline. |

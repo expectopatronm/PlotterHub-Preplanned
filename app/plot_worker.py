@@ -51,7 +51,6 @@ _POSITION_POLL_INTERVAL_S = 0.1
 
 # Standard servos power down 60 seconds after motion stops. A three-minute
 # pause therefore gives the pen-lift servo about two full minutes unpowered.
-_AUTO_REST_INTERVAL_S = 15 * 60
 _AUTO_REST_DURATION_S = 3 * 60
 _auto_rest_requested = threading.Event()
 
@@ -309,7 +308,9 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
         if stage is not None and mode in ("plot", "res_plot"):
             ad._trace_job_id = job["job_id"]
             ad._trace_reset = mode == "plot" and job.get("current_stage_index", 0) == 0
-            ad._auto_rest_deadline = time.monotonic() + _AUTO_REST_INTERVAL_S
+            rest_minutes = int(job.get("servo_rest_interval_minutes", 15))
+            if rest_minutes > 0:
+                ad._auto_rest_deadline = time.monotonic() + rest_minutes * 60
         _current_ad = ad
         _start_position_poll()
         output_svg = ad.plot_run(output=True)
