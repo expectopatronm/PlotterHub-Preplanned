@@ -42,6 +42,7 @@ _continue_event = threading.Event()        # continue: pen change within a job, 
 _calibrate_event = threading.Event()       # set alongside _continue_event to request a calibration plot from the awaiting_pen_change pause
 _worker_thread: threading.Thread | None = None
 _worker_lock = threading.Lock()
+_manual_control_lock = threading.Lock()
 
 _poll_thread: threading.Thread | None = None
 _stop_polling = threading.Event()
@@ -304,6 +305,32 @@ def _stop_button_poll() -> None:
 
 
 # pyaxidraw wrappers -------------------------------------------------------
+
+def _run_manual_command(command: str) -> None:
+    """Run one AxiDraw manual command with the configured safe pen limits."""
+    ad = axidraw.AxiDraw()
+    ad.plot_setup()
+    ad.options.mode = "manual"
+    ad.options.manual_cmd = command
+    ad.options.model = config.PLOTTER_MODEL
+    ad.options.pen_pos_up = config.PEN_POS_UP_DEFAULT
+    ad.options.pen_pos_down = config.PEN_POS_DOWN_DEFAULT
+    ad.options.pen_rate_raise = config.PEN_RATE_RAISE_DEFAULT
+    ad.options.pen_rate_lower = config.PEN_RATE_LOWER_DEFAULT
+    ad.plot_run()
+    stopped = getattr(ad.plot_status, "stopped", STOPPED_COMPLETED)
+    if stopped not in (None, STOPPED_COMPLETED):
+        raise RuntimeError(_format_stopped(stopped))
+
+
+def home_plotter() -> None:
+    """Raise the pen and return the carriage to its recorded XY origin."""
+    if _worker_thread is not None and _worker_thread.is_alive():
+        raise RuntimeError("Cannot home while the plot worker is running")
+    with _manual_control_lock:
+        _run_manual_command("raise_pen")
+        _run_manual_command("walk_home")
+
 
 class TracedAxiDraw(axidraw.AxiDraw):
     """Expose the same ordered, clipped paths that the driver plots."""

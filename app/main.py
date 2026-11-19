@@ -480,6 +480,26 @@ def delete_job(job_id: str):
     return {"ok": True}
 
 
+def clear_queue_and_home() -> dict:
+    """Home the idle plotter, then remove every queued job and its files."""
+    plot_worker.home_plotter()
+    jobs = state.snapshot()["queue"]
+    state.set_active(None)
+    state.set_awaiting_next_job(False)
+    for job in jobs:
+        state.remove_job(job["job_id"])
+        delete_svg_files(job.get("svg_id"))
+    return {"ok": True, "removed": len(jobs)}
+
+
+@app.post("/queue/clear")
+def clear_queue():
+    try:
+        return clear_queue_and_home()
+    except RuntimeError as e:
+        raise _worker_error(e)
+
+
 # Public API (v1) -----------------------------------------------------------
 # Routes under /api/v1/* are intended for external clients (e.g. the macOS
 # companion app). They require the X-API-Key header. The web UI uses the
@@ -769,6 +789,14 @@ def api_queue_cancel():
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     return {"ok": True}
+
+
+@app.post("/api/v1/queue/clear", dependencies=[Depends(require_api_key)])
+def api_queue_clear():
+    try:
+        return clear_queue_and_home()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
 
 
 @app.post("/api/v1/queue/calibrate", dependencies=[Depends(require_api_key)])

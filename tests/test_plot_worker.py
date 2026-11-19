@@ -70,6 +70,24 @@ class PlotterPortTests(unittest.TestCase):
         self.assertFalse(ad.disconnected)
 
 
+class ManualControlTests(unittest.TestCase):
+    def test_home_raises_pen_before_returning_to_origin(self):
+        with (patch.object(plot_worker, "_worker_thread", None),
+              patch.object(plot_worker, "_run_manual_command") as command):
+            plot_worker.home_plotter()
+
+        self.assertEqual(
+            command.call_args_list,
+            [unittest.mock.call("raise_pen"), unittest.mock.call("walk_home")],
+        )
+
+    def test_home_rejects_motion_while_worker_is_running(self):
+        worker = SimpleNamespace(is_alive=lambda: True)
+        with (patch.object(plot_worker, "_worker_thread", worker),
+              self.assertRaisesRegex(RuntimeError, "worker is running")):
+            plot_worker.home_plotter()
+
+
 class LiftCounterTests(unittest.TestCase):
     def tearDown(self):
         plot_worker._auto_rest_requested.clear()
