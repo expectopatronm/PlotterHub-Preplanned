@@ -51,7 +51,7 @@ _POSITION_POLL_INTERVAL_S = 0.1
 
 # Standard servos power down 60 seconds after motion stops. A three-minute
 # pause therefore gives the pen-lift servo about two full minutes unpowered.
-_AUTO_REST_INTERVAL_S = 30 * 60
+_AUTO_REST_INTERVAL_S = 15 * 60
 _AUTO_REST_DURATION_S = 3 * 60
 _auto_rest_requested = threading.Event()
 
