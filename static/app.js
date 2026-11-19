@@ -18,6 +18,7 @@ const cancelBtn = $("cancel-btn");
 const jobCardTemplate = $("job-card-template");
 const queueProgress = $("queue-progress");
 const queueCount = $("queue-count");
+const upNextCount = $("up-next-count");
 const featuredPreview = $("featured-preview");
 const featuredPanel = featuredPreview.closest(".featured-panel");
 const servoRestStatus = $("servo-rest-status");
@@ -466,18 +467,27 @@ function renderQueue() {
 }
 
 function renderQueueOverview() {
+  const currentOverview = $("current-overview");
   const overview = $("queue-overview");
+  currentOverview.replaceChildren();
   overview.replaceChildren();
-  const upcoming = serverState.queue.filter((job) => job.job_id !== serverState.active_id);
-  queueCount.textContent = String(upcoming.length);
-  upcoming.forEach((job, index) => {
+  const active = serverState.active_id
+    ? serverState.queue.find((job) => job.job_id === serverState.active_id)
+    : null;
+  const terminal = new Set(["completed", "cancelled", "failed"]);
+  const upcoming = serverState.queue.filter((job) =>
+    job.job_id !== active?.job_id && !terminal.has(job.status));
+  queueCount.textContent = String(upcoming.length + (active ? 1 : 0));
+  upNextCount.textContent = String(upcoming.length);
+
+  const makeRow = (job, current = false) => {
     const card = cardEls.get(job.job_id);
     const row = document.createElement("button");
     row.type = "button";
-    row.className = "queue-overview-item";
+    row.className = `queue-overview-item${current ? " current" : ""}`;
     const number = document.createElement("strong");
     number.className = "queue-overview-number";
-    number.textContent = String(index + 1).padStart(2, "0");
+    number.textContent = String(serverState.queue.indexOf(job) + 1).padStart(2, "0");
     const thumb = document.createElement("span");
     thumb.className = "queue-overview-thumb";
     const artwork = card?.querySelector(".paper-content svg");
@@ -489,7 +499,9 @@ function renderQueueOverview() {
     const status = document.createElement("small");
     const count = cardCtx.get(job.job_id)?.svg?.pathCount;
     const preset = job.paper_size_name || guessPresetFromDims(job.paper_width_mm, job.paper_height_mm).preset;
-    status.textContent = [preset, count == null ? statusLabel(job.status) : count.toLocaleString() + " paths"].join(" · ");
+    const metadata = [preset, count == null ? null : count.toLocaleString() + " paths"].filter(Boolean);
+    if (current) metadata.unshift(statusLabel(job.status));
+    status.textContent = metadata.join(" · ");
     details.append(name, status);
     row.append(number, thumb, details);
     row.addEventListener("click", () => {
@@ -497,8 +509,20 @@ function renderQueueOverview() {
       selectQueueJob(job.job_id);
       showDeskView("queue");
     });
-    overview.appendChild(row);
-  });
+    return row;
+  };
+
+  if (active) currentOverview.appendChild(makeRow(active, true));
+  else currentOverview.appendChild(makeQueueEmpty("No active job"));
+  if (upcoming.length) upcoming.forEach((job) => overview.appendChild(makeRow(job)));
+  else overview.appendChild(makeQueueEmpty("No jobs waiting"));
+}
+
+function makeQueueEmpty(message) {
+  const empty = document.createElement("div");
+  empty.className = "queue-overview-empty";
+  empty.textContent = message;
+  return empty;
 }
 
 function renderFeaturedJob() {

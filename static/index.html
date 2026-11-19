@@ -370,10 +370,11 @@
         <div class="queue-mast">
           <h2 class="command-queue-heading">Queue <strong id="queue-count">0</strong></h2>
           <div class="queue-sun" aria-hidden="true"></div>
-          <button type="button" class="open-queue" data-desk-nav="queue"><span>Up next</span></button>
         </div>
-    <div id="queue-overview" class="queue-overview"></div>
-
+        <button type="button" class="queue-section-heading" data-desk-nav="queue"><span>Current</span></button>
+        <div id="current-overview" class="queue-overview queue-overview-current"></div>
+        <button type="button" class="queue-section-heading" data-desk-nav="queue"><span>Up next <b id="up-next-count">0</b></span></button>
+        <div id="queue-overview" class="queue-overview queue-overview-upcoming"></div>
       </aside>
     <section id="queue-controls" class="control-panel machine-panel">
       <div class="active-summary">
