@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk33" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk36" />
 </head>
 <body>
   <header class="site-header">
@@ -66,7 +66,7 @@
 
   <div id="settings-modal" class="modal" hidden>
     <aside class="desk-sidebar">
-      <h2>APP<br>SETTINGS</h2>
+      <h2>APP<br><span class="desk-sidebar-title-wide">SETTINGS</span></h2>
       <nav aria-label="Control desk">
         <button type="button" data-desk-nav="home"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="13" y="2" width="7" height="7" rx="1"/><rect x="2" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg><span>Dashboard</span></button>
         <button type="button" data-desk-nav="queue"><svg viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h18M2 11h18M2 17h18"/><circle cx="7" cy="5" r="1.7"/><circle cx="15" cy="11" r="1.7"/><circle cx="8" cy="17" r="1.7"/></svg><span>Queue</span></button>
@@ -762,7 +762,7 @@
     // the time it runs, then inject app.js.
     I18N.init().then(function () {
       var s = document.createElement("script");
-      s.src = "/static/app.js?v=__ASSET_VERSION__-desk29";
+      s.src = "/static/app.js?v=__ASSET_VERSION__-desk34";
       document.body.appendChild(s);
     });
   </script>

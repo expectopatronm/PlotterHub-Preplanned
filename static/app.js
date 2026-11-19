@@ -439,7 +439,9 @@ const previewSizes = new ResizeObserver((entries) => {
     if (!contentRect.width || !contentRect.height) continue;
     const card = target.closest(".job-card");
     const job = serverState.queue.find((item) => item.job_id === card.dataset.id);
-    if (job) updatePreviewTransform(card, job);
+    if (!job) continue;
+    updatePreviewTransform(card, job);
+    if (plotTrace?.job_id === job.job_id) renderPlotTrace();
   }
 });
 
@@ -527,7 +529,10 @@ function renderQueueOverview() {
     thumb.className = "queue-overview-thumb";
     thumb.classList.toggle("preplanned", !!job.preplanned);
     const artwork = card?.querySelector(".paper-content svg");
-    if (artwork) { const copy = artwork.cloneNode(true); copy.setAttribute("aria-hidden", "true"); thumb.appendChild(copy); }
+    if (artwork) {
+      const angle = job.preplanned && job.plob_auto_rotated ? 90 : job.transform_rotation_deg ?? 0;
+      thumb.appendChild(createQueueThumbnail(artwork, angle));
+    }
     const details = document.createElement("span");
     details.className = "queue-overview-details";
     const name = document.createElement("strong");
@@ -558,6 +563,34 @@ function renderQueueOverview() {
   if (upcoming.length) upcoming.forEach((job, index) =>
     overview.appendChild(makeRow(job, false, index + (active ? 2 : 1))));
   else overview.appendChild(makeQueueEmpty("No jobs waiting"));
+}
+
+function createQueueThumbnail(artwork, angle) {
+  const copy = artwork.cloneNode(true);
+  copy.setAttribute("aria-hidden", "true");
+  if (angle % 360 === 0) return copy;
+
+  const { width: viewWidth, height: viewHeight } = artwork.viewBox.baseVal;
+  const width = viewWidth || artwork.width.baseVal.value || 300;
+  const height = viewHeight || artwork.height.baseVal.value || 150;
+  const radians = angle * Math.PI / 180;
+  const cos = Math.abs(Math.cos(radians));
+  const sin = Math.abs(Math.sin(radians));
+  const rotatedWidth = width * cos + height * sin;
+  const rotatedHeight = width * sin + height * cos;
+
+  const viewport = document.createElementNS(artwork.namespaceURI, "svg");
+  viewport.setAttribute("aria-hidden", "true");
+  viewport.setAttribute("viewBox", `${-rotatedWidth / 2} ${-rotatedHeight / 2} ${rotatedWidth} ${rotatedHeight}`);
+  const group = document.createElementNS(artwork.namespaceURI, "g");
+  group.setAttribute("transform", `rotate(${angle})`);
+  copy.setAttribute("x", -width / 2);
+  copy.setAttribute("y", -height / 2);
+  copy.setAttribute("width", width);
+  copy.setAttribute("height", height);
+  group.append(copy);
+  viewport.append(group);
+  return viewport;
 }
 
 function makeQueueEmpty(message) {
@@ -2662,7 +2695,9 @@ function drawTraceRange(playback, start, end) {
 function prepareTraceCanvas(paper, job, geometry) {
   const content = paper.querySelector(".paper-content");
   const artwork = content?.querySelector("svg");
-  if (!content || !artwork) return null;
+  const width = content?.clientWidth;
+  const height = content?.clientHeight;
+  if (!artwork || !width || !height) return null;
   let canvas = content.querySelector("canvas.plot-trace");
   if (!canvas) {
     canvas = document.createElement("canvas");
@@ -2670,8 +2705,6 @@ function prepareTraceCanvas(paper, job, geometry) {
     content.appendChild(canvas);
   }
   canvas.dataset.jobId = job.job_id;
-  const width = Math.max(1, content.clientWidth);
-  const height = Math.max(1, content.clientHeight);
   const scale = Math.min(2, window.devicePixelRatio || 1);
   const pixelWidth = Math.round(width * scale);
   const pixelHeight = Math.round(height * scale);
