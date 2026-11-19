@@ -178,6 +178,11 @@ Layer types are decorative — the icon is shown in the layer list:
   "pause_between_layers": true,       // From server-side defaults (Settings).
   "pause_after_job": true,
   "delete_on_complete": false,
+  "servo_rest_interval_minutes": 15,
+  "servo_rest_due_at": null,          // Epoch seconds while counting down to a rest.
+  "servo_rest_until": null,           // Epoch seconds while an automatic rest is active.
+  "pause_reason": null,               // "servo_rest" or "manual" while paused.
+  "resume_position_y_mm": null,       // Explicit restart-line position, when selected.
   "speed_pendown": 25,
   "speed_penup": 75,
   "acceleration": 75
@@ -295,6 +300,11 @@ Editable fields:
 | `layer_selections` | array | `[{index, label, type?, selected?, pen_name?}]` — drives which layers plot. Entries with `selected: false` are kept in the list (so name/type metadata survives a toggle in the UI) but skipped when planning. |
 
 Returns the full updated job record. **`409 Conflict`** if the job is currently active (`plotting`, `planning`, `paused`, `awaiting_pen_change`, `homing`).
+
+The related `servo_rest_due_at`, `servo_rest_until`, `pause_reason`, and
+`resume_position_y_mm` fields are read-only runtime state. Browser clients use
+the two epoch timestamps to render the next-rest and cooling countdowns without
+requiring a server message every second.
 
 A side-effect to be aware of: editing a job that's in a terminal state (`completed`, `failed`, `cancelled`) automatically transitions it back to `queued` so a re-plot doesn't need a separate `/requeue` call.
 

@@ -599,6 +599,13 @@ function formatRestCountdown(seconds) {
   return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
 }
 
+function updateRestClockHands(seconds) {
+  const remaining = Math.max(0, seconds);
+  servoRestStatus.style.setProperty("--rest-hour-angle", `${(remaining / 43200) * 360}deg`);
+  servoRestStatus.style.setProperty("--rest-minute-angle", `${(remaining / 3600) * 360}deg`);
+  servoRestStatus.style.setProperty("--rest-second-angle", `${(remaining % 60) * 6}deg`);
+}
+
 function renderServoRestStatus() {
   const active = serverState.active_id
     ? serverState.queue.find((job) => job.job_id === serverState.active_id)
@@ -632,6 +639,7 @@ function renderServoRestStatus() {
   servoRestLabel.textContent = label;
   servoRestCountdown.textContent = formatRestCountdown(seconds);
   servoRestNote.textContent = note;
+  updateRestClockHands(seconds);
   servoRestStatus.setAttribute("aria-label", `${label}: ${servoRestCountdown.textContent}. ${note}`);
 }
 

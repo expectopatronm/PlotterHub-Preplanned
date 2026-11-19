@@ -15,7 +15,10 @@ Open `http://plotterhub.local` or your Pi’s hostname. The planning switch bene
 | **Plan on Pi** | Drop an ordinary SVG onto the desk and let the Pi prepare and run it. |
 | **Plan locally** | For a dense drawing, use the [Windows laptop planner](#preplanning-large-svgs) to prepare the movements before sending the job to the Pi. |
 
-Drop one or more SVGs onto the upload area. Select a drawing under **Up next** to open its setup page.
+Drop one or more SVGs onto the upload area. The dashboard separates the active
+**Current** job from drawings **Up next**; the queue total includes both. Select
+either row to open its setup page. You can also click the large **Plotter
+Online** preview to jump directly to the current job.
 
 | Job setup | App settings |
 | --- | --- |
@@ -24,7 +27,7 @@ Drop one or more SVGs onto the upload area. Select a drawing under **Up next** t
 
 ### Follow the pen
 
-On a rosette, several curves can cross the same patch of paper. To see which pass the pen is making, look at the center panel. **Black** shows the planned paths, **orange** traces completed pen-down movement, and the **dot** marks the latest position reported by the driver.
+On a rosette, several curves can cross the same patch of paper. To see which pass the pen is making, look at the center panel. **Black** shows the planned paths, **orange** traces completed pen-down movement, and the small **pencil** marks the latest position reported by the driver.
 
 [![Early, middle and late views of a simulated rosette plot. Orange gradually covers the black paths as the pen advances.](docs/images/pen-trace.jpg)](docs/images/pen-trace.jpg)
 
@@ -74,7 +77,16 @@ Highlights added by this fork:
 Each job has a **Servo rest interval** under **Job Options**. Choose Off, 15,
 30, or 45 minutes before starting the job. When an interval expires, Plotter
 Hub waits for the next pen lift, pauses with the pen raised for three minutes,
-and then resumes automatically. The default interval is 15 minutes.
+and then resumes automatically. The default interval is 15 minutes. A live
+clock in the bottom control bar counts down to **Next rest**. During the pause,
+that same clock changes to **Cooling** and counts down the three-minute break;
+after auto-resume it returns to the next-rest countdown. The clock hands track
+the same remaining time as the numeric display.
+
+<p align="center">
+  <img src="docs/images/servo-rest-cycle.gif" width="760" alt="The Plotter Hub control bar counts down to the next servo rest, waits for a pen lift, then shows the remaining cooling time before automatic resume.">
+  <br><em>Documentation simulation of the sequential Next rest, Rest pending, and Cooling states.</em>
+</p>
 
 If a top-to-bottom preplanned plot is paused after part of the drawing was
 missed, open **Queue → Job Setup** and drag the burgundy **Restart here** line
@@ -83,6 +95,9 @@ paper and snaps to the nearest valid drawing band. Moving it saves the new
 restart point immediately; the normal **Resume** button on either the job view
 or the Control Desk then continues from that point. If the line is not moved,
 Resume uses the plotter's ordinary saved checkpoint. **Cancel** is unaffected.
+The setup preview can be zoomed and dragged to inspect dense regions before
+placing the restart line; its labels remain outside the artwork so they do not
+cover paths.
 
 [![Paused preplanned rosette with a draggable Restart here line across the preview](docs/images/restart-position.png)](docs/images/restart-position.png)
 
@@ -119,9 +134,12 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 
 - Pre-plot estimate: time, pen-down distance, total distance, pen lifts
 - Progress bar with remaining-time based on the estimate
-- Live pen cursor and orange completed-stroke overlay on the preview
+- Current-job and up-next sections on the dashboard, both linking to job setup
+- Live pencil cursor and orange completed-stroke overlay on the preview
+- Animated next-rest / cooling countdown in the active-job control bar
 - UI Pause / Resume / Cancel — cancel returns to origin via `res_home`
-- Draggable restart line for choosing where a supported top-to-bottom preplanned plot resumes
+- Zoomable, pannable job preview with a draggable restart line for choosing
+  where a supported top-to-bottom preplanned plot resumes
 - Physical pause button toggles: press to pause, press again to resume
 
 **Operational**

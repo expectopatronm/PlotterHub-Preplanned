@@ -792,13 +792,15 @@ button:disabled { opacity: .45; cursor: default; }
 .featured-body { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; }
 .servo-rest-status { flex: none; display: grid; grid-template-columns: auto max-content max-content; grid-template-rows: auto auto; align-items: center; column-gap: .75vw; min-width: 0; padding: .1vw 1.35vw; border-inline: 2px solid currentColor; color: var(--cream); }
 .servo-rest-status svg { grid-area: 1/1/3/2; width: clamp(54px,4vw,76px); height: auto; }
-.servo-rest-status .rest-cooling-icon { display: none; }
+.rest-clock-icon :is(.rest-clock-hour-hand,.rest-clock-minute-hand,.rest-clock-second-hand) { transform-origin: 21.5px 21.5px; stroke-linecap: round; }
+.rest-clock-hour-hand { transform: rotate(var(--rest-hour-angle,0deg)); stroke: var(--wine); stroke-width: 3.8; }
+.rest-clock-minute-hand { transform: rotate(var(--rest-minute-angle,0deg)); stroke: var(--wine); stroke-width: 2.8; }
+.rest-clock-second-hand { transform: rotate(var(--rest-second-angle,0deg)); stroke: #f15a30; stroke-width: 1.6; }
 .servo-rest-status > span { grid-area: 1/2; align-self: end; font: 400 clamp(14px,1.05vw,20px)/1 var(--display); letter-spacing: .025em; text-transform: uppercase; }
 .servo-rest-status > strong { grid-area: 1/3/3/4; color: var(--cream); font: 400 clamp(24px,2vw,38px)/1 DeskMono,monospace; letter-spacing: .02em; }
 .servo-rest-status > small { grid-area: 2/2; align-self: start; font: 600 clamp(9px,.63vw,12px)/1.15 var(--text); text-transform: uppercase; white-space: nowrap; }
 .servo-rest-status.cooling { background: color-mix(in srgb,var(--pink) 25%,transparent); }
-.servo-rest-status.cooling .rest-clock-icon { display: none; }
-.servo-rest-status.cooling .rest-cooling-icon { display: block; }
+.servo-rest-status.cooling .rest-clock-icon { display: block; }
 .servo-rest-status.pending { background: color-mix(in srgb,#f15a30 28%,transparent); }
 .featured-preview,.svg-preview { min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .idle-art { position: absolute; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
