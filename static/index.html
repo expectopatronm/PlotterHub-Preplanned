@@ -351,26 +351,21 @@
     </section>
       </div>
       <section class="featured-panel" aria-label="Plotter view">
-        <header class="featured-heading">
-          <div><h2>Plotter online</h2><span>Surface &nbsp; <b id="surface-name">—</b></span></div>
-          <div class="featured-modes" role="group" aria-label="Plotter view">
-            <button id="drawing-view-btn" class="selected" type="button">Drawing</button>
-            <button id="camera-view-btn" type="button"><span class="camera-dot" aria-hidden="true"></span>Camera</button>
-          </div>
-        </header>
+        <header class="featured-heading"><h2>Plotter online</h2><span>Surface &nbsp; <b id="surface-name">—</b></span></header>
         <div class="featured-body">
           <div id="featured-preview" class="featured-preview">
             <img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing" />
           </div>
-          <div id="camera-view" class="camera-view" hidden>
-            <img id="camera-feed" alt="Live view of the plotter" hidden />
-            <div id="camera-message" class="camera-message">
-              <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 15h9l3-5h12l3 5h9v25H6z"/><circle cx="24" cy="27" r="8"/></svg>
-              <strong>Checking camera…</strong>
-              <span>The feed starts only while this view is open.</span>
-              <button id="camera-retry" type="button">Retry</button>
+          <aside id="camera-view" class="camera-mini" aria-label="Live plotter camera">
+            <header><span><i class="camera-dot" aria-hidden="true"></i>Camera</span><button id="camera-retry" type="button">Retry</button></header>
+            <div class="camera-stage">
+              <img id="camera-feed" alt="Live view of the plotter" hidden />
+              <div id="camera-message" class="camera-message">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 15h9l3-5h12l3 5h9v25H6z"/><circle cx="24" cy="27" r="8"/></svg>
+                <span><strong>Checking camera…</strong><small>Live view starts automatically.</small></span>
+              </div>
             </div>
-          </div>
+          </aside>
         </div>
       </section>
 

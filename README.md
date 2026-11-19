@@ -74,12 +74,12 @@ Highlights added by this fork:
 
 ### Live camera view
 
-The Control Desk's main preview can switch between **Drawing** and **Camera**.
-Camera capture starts only while the live view is selected and stops when the
-tab is hidden or the drawing view is restored. PlotterHub detects Raspberry Pi
-CSI cameras and USB V4L2 webcams, serving an 8 fps, 960 × 540 MJPEG feed to keep
-CPU and network use bounded. If no camera is detected, the same panel provides
-a retry control without starting a capture process.
+The Control Desk keeps the drawing preview as its main view and shows a compact
+landscape camera monitor directly underneath it. Capture runs only while the
+dashboard tab is visible. PlotterHub detects Raspberry Pi CSI cameras and USB
+V4L2 webcams, serving an 8 fps, 960 × 540 MJPEG feed to keep CPU and network
+use bounded. If no camera is detected, the monitor provides a retry control
+without starting a capture process.
 
 ### Long plots: servo rests and restart positioning
 

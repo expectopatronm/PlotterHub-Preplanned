@@ -24,8 +24,6 @@ const featuredPanel = featuredPreview.closest(".featured-panel");
 const cameraView = $("camera-view");
 const cameraFeed = $("camera-feed");
 const cameraMessage = $("camera-message");
-const drawingViewBtn = $("drawing-view-btn");
-const cameraViewBtn = $("camera-view-btn");
 const servoRestStatus = $("servo-rest-status");
 const servoRestLabel = $("servo-rest-label");
 const servoRestCountdown = $("servo-rest-countdown");
@@ -537,8 +535,8 @@ function renderFeaturedJob() {
     || jobs.reduce((latest, item) => (item.started_at || 0) > (latest?.started_at || 0) ? item : latest, null)
     || jobs[0];
   featuredPreview.dataset.jobId = job?.job_id || "";
-  featuredPanel.classList.toggle("clickable", !!job && !cameraModeActive);
-  if (job && !cameraModeActive) {
+  featuredPanel.classList.toggle("clickable", !!job);
+  if (job) {
     featuredPanel.setAttribute("role", "button");
     featuredPanel.setAttribute("tabindex", "0");
     featuredPanel.setAttribute("aria-label", `Open settings for ${job.name || job.filename || "current plot"}`);
@@ -586,7 +584,7 @@ function renderFeaturedJob() {
 }
 
 function openFeaturedJob(event) {
-  if (cameraModeActive || event?.target.closest(".featured-modes")) return;
+  if (event?.target.closest(".camera-mini")) return;
   const id = featuredPreview.dataset.jobId;
   if (!id || !cardEls.has(id)) return;
   selectQueueJob(id);
@@ -600,13 +598,10 @@ featuredPanel.addEventListener("keydown", (event) => {
   openFeaturedJob();
 });
 
-let cameraModeActive = false;
-
-function setCameraMessage(title, detail, retry = true) {
+function setCameraMessage(title, detail) {
   cameraMessage.hidden = false;
   cameraMessage.querySelector("strong").textContent = title;
-  cameraMessage.querySelector("span").textContent = detail;
-  $("camera-retry").hidden = !retry;
+  cameraMessage.querySelector("small").textContent = detail;
 }
 
 function stopCameraFeed() {
@@ -614,53 +609,25 @@ function stopCameraFeed() {
   cameraFeed.hidden = true;
 }
 
-async function refreshCamera(startFeed = cameraModeActive) {
-  if (startFeed) setCameraMessage("Checking camera…", "Looking for a CSI or USB camera.", false);
+async function refreshCamera() {
+  setCameraMessage("Checking camera…", "Looking for a CSI or USB camera.");
   try {
     const response = await fetch("/camera/status", { cache: "no-store" });
     const info = await response.json();
-    cameraViewBtn.classList.toggle("available", !!info.available);
-    cameraViewBtn.title = info.available ? info.name : "Camera not detected";
-    if (!startFeed) return;
+    cameraView.classList.toggle("available", !!info.available);
     if (!info.available) {
       stopCameraFeed();
-      setCameraMessage("Camera not detected", "Check the cable or USB connection, then retry.");
+      setCameraMessage("Camera not detected", "Check the connection, then retry.");
       return;
     }
     cameraFeed.hidden = false;
     cameraFeed.src = `/camera/stream?t=${Date.now()}`;
-    setCameraMessage("Starting live view…", info.name, false);
+    setCameraMessage("Starting live view…", info.name);
   } catch {
-    if (startFeed) setCameraMessage("Camera unavailable", "PlotterHub could not start the live view.");
+    setCameraMessage("Camera unavailable", "PlotterHub could not start the live view.");
   }
 }
-
-function showDrawingView() {
-  cameraModeActive = false;
-  stopCameraFeed();
-  cameraView.hidden = true;
-  featuredPreview.hidden = false;
-  drawingViewBtn.classList.add("selected");
-  cameraViewBtn.classList.remove("selected");
-  renderFeaturedJob();
-}
-
-function showCameraView() {
-  cameraModeActive = true;
-  featuredPanel.classList.remove("clickable");
-  featuredPanel.removeAttribute("role");
-  featuredPanel.removeAttribute("tabindex");
-  featuredPanel.removeAttribute("aria-label");
-  featuredPreview.hidden = true;
-  cameraView.hidden = false;
-  drawingViewBtn.classList.remove("selected");
-  cameraViewBtn.classList.add("selected");
-  refreshCamera(true);
-}
-
-drawingViewBtn.addEventListener("click", (event) => { event.stopPropagation(); showDrawingView(); });
-cameraViewBtn.addEventListener("click", (event) => { event.stopPropagation(); showCameraView(); });
-$("camera-retry").addEventListener("click", () => refreshCamera(true));
+$("camera-retry").addEventListener("click", (event) => { event.stopPropagation(); refreshCamera(); });
 cameraFeed.addEventListener("load", () => { cameraMessage.hidden = true; });
 cameraFeed.addEventListener("error", () => {
   stopCameraFeed();
@@ -668,9 +635,9 @@ cameraFeed.addEventListener("error", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopCameraFeed();
-  else if (cameraModeActive) refreshCamera(true);
+  else refreshCamera();
 });
-refreshCamera(false);
+refreshCamera();
 
 function formatRestCountdown(seconds) {
   const safe = Math.max(0, Math.ceil(seconds));
