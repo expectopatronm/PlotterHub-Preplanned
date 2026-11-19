@@ -1,7 +1,11 @@
 [CmdletBinding()]
 param(
     [int]$Port = 38473,
-    [string[]]$AllowedOrigin = @("http://my-raspi.local", "http://plotterhub.local")
+    [string[]]$AllowedOrigin = @(
+        "http://my-raspi.local",
+        "http://plotterhub.local",
+        "http://[2003:cc:5f20:7d3:ba27:ebff:feec:87a3]"
+    )
 )
 
 $ErrorActionPreference = "Stop"

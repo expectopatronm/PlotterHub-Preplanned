@@ -15,7 +15,11 @@ except ImportError:
 
 MAX_UPLOAD_BYTES = 256 * 1024 * 1024
 PLAN_LOCK = threading.Lock()
-DEFAULT_ALLOWED_ORIGINS = ("http://my-raspi.local", "http://plotterhub.local")
+DEFAULT_ALLOWED_ORIGINS = (
+    "http://my-raspi.local",
+    "http://plotterhub.local",
+    "http://[2003:cc:5f20:7d3:ba27:ebff:feec:87a3]",
+)
 
 
 class PlannerHandler(BaseHTTPRequestHandler):
