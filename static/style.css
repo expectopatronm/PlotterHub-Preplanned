@@ -742,6 +742,9 @@ button:disabled { opacity: .45; cursor: default; }
 .connection-mark { width: 1.5vw; aspect-ratio: 1; border-radius: 50%; background: #907e70; border: 2px solid; }
 .online .connection-mark { background: #24731b; }
 .desk-header-title { font: 400 1.5vw system-ui,sans-serif; }
+.system-metrics { display: flex; gap: .7vw; margin-left: auto; font: 500 clamp(10px,.72vw,14px)/1 DeskMono,monospace; white-space: nowrap; }
+.system-metrics span { display: flex; gap: .28em; }
+.system-metrics b { min-width: 2.6em; color: var(--wine); font-weight: 700; text-align: right; }
 .site-header #settings-btn { margin-left: auto; color: inherit; opacity: 1; border: 2px solid; border-radius: .8vw; padding: 0 1.25vw; height: 3.05vw; font-size: 1.55vw; gap: .7vw; }
 #settings-btn svg { width: 1.8vw; height: 1.8vw; }
 .control-page { padding: 0; max-width: none; }
@@ -1000,6 +1003,7 @@ summary { cursor: pointer; }
   .header-right::before,.header-divider,.desk-header-title { display: none; }
   .connection-mark { width: 12px; }
   .machine-label { font-size: 13px; }
+  .system-metrics { display: none; }
   .site-header #settings-btn { margin: 0 0 0 6px; padding: 6px; height: auto; font-size: 14px; }
   #settings-btn svg { width: 16px; height: 16px; }
   .studio-frame { display: flex; flex-direction: column; }

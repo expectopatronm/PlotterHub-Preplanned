@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plotter Hub</title>
-  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk18" />
+  <link rel="stylesheet" href="/static/style.css?v=__ASSET_VERSION__-desk19" />
 </head>
 <body>
   <header class="site-header">
@@ -19,6 +19,11 @@
       <div id="status" class="status idle" data-i18n="status.idle">Idle</div>
       <span class="header-divider" aria-hidden="true"></span>
       <span class="desk-header-title">Control Desk</span>
+      <div class="system-metrics" aria-label="Raspberry Pi system usage">
+        <span>CPU <b id="metric-cpu">—</b></span>
+        <span>RAM <b id="metric-memory">—</b></span>
+        <span>SWAP <b id="metric-swap">—</b></span>
+      </div>
       <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings" data-i18n-title="a11y.settings" data-i18n-aria-label="a11y.settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
@@ -360,8 +365,8 @@
           <strong id="planning-label">Plan location</strong>
         </div>
         <div class="planning-toggle" role="radiogroup" aria-labelledby="planning-label">
-          <label><input type="radio" name="planning-mode" value="local">Plan locally</label>
-          <label><input type="radio" name="planning-mode" value="pi" checked>Plan on Pi</label>
+          <label><input type="radio" name="planning-mode" value="local" checked>Plan locally</label>
+          <label><input type="radio" name="planning-mode" value="pi">Plan on Pi</label>
         </div>
       </div>
       <div id="upload-error" class="error" hidden></div>

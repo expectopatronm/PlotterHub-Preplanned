@@ -18,7 +18,10 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from . import camera, config, optimize_queue, plan_queue, plot_worker, state, svg_utils, updates
+from . import (
+    camera, config, optimize_queue, plan_queue, plot_worker, state,
+    svg_utils, system_metrics, updates,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -110,6 +113,11 @@ def plot_trace():
 @app.get("/camera/status")
 def camera_status():
     return camera.camera_info()
+
+
+@app.get("/system/metrics")
+def get_system_metrics():
+    return system_metrics.snapshot()
 
 
 @app.get("/camera/stream")

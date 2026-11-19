@@ -41,7 +41,7 @@ const activeSummaryFile = $("active-summary-file");
 const LOCAL_PLANNER_URL = "http://127.0.0.1:38473";
 
 function planningMode() {
-  return document.querySelector("input[name='planning-mode']:checked")?.value || "pi";
+  return document.querySelector("input[name='planning-mode']:checked")?.value || "local";
 }
 
 function syncPlannerControls() {
@@ -51,10 +51,30 @@ function syncPlannerControls() {
 for (const radio of document.querySelectorAll("input[name='planning-mode']")) {
   radio.addEventListener("change", syncPlannerControls);
 }
+const PLANNING_DEFAULT_VERSION = "local-v1";
+if (localStorage.getItem("plotterhub-planning-default-version") !== PLANNING_DEFAULT_VERSION) {
+  localStorage.setItem("plotterhub-planning-mode", "local");
+  localStorage.setItem("plotterhub-planning-default-version", PLANNING_DEFAULT_VERSION);
+}
 const savedPlanningMode = localStorage.getItem("plotterhub-planning-mode");
 const savedPlanningRadio = document.querySelector(`input[name='planning-mode'][value='${savedPlanningMode}']`);
 if (savedPlanningRadio) savedPlanningRadio.checked = true;
 syncPlannerControls();
+
+async function loadSystemMetrics() {
+  try {
+    const res = await fetch("/system/metrics", { cache: "no-store" });
+    if (!res.ok) return;
+    const metrics = await res.json();
+    const show = (value) => value == null ? "—" : `${Math.round(value)}%`;
+    $("metric-cpu").textContent = show(metrics.cpu_percent);
+    $("metric-memory").textContent = show(metrics.memory_percent);
+    $("metric-swap").textContent = show(metrics.swap_percent);
+  } catch (e) {}
+}
+
+loadSystemMetrics();
+setInterval(loadSystemMetrics, 3000);
 
 function statusLabel(key) {
   return t(`status.${key}`);
