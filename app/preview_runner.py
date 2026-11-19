@@ -16,6 +16,10 @@ def main() -> int:
     speed_pendown = int(sys.argv[3])
     speed_penup = int(sys.argv[4])
     acceleration = int(sys.argv[5])
+    pen_pos_up = int(sys.argv[6])
+    pen_pos_down = int(sys.argv[7])
+    pen_rate_raise = int(sys.argv[8])
+    pen_rate_lower = int(sys.argv[9])
 
     ad = axidraw.AxiDraw()
     ad.plot_setup(svg_path)
@@ -25,6 +29,10 @@ def main() -> int:
     ad.options.speed_pendown = speed_pendown
     ad.options.speed_penup = speed_penup
     ad.options.accel = acceleration
+    ad.options.pen_pos_up = pen_pos_up
+    ad.options.pen_pos_down = pen_pos_down
+    ad.options.pen_rate_raise = pen_rate_raise
+    ad.options.pen_rate_lower = pen_rate_lower
     ad.plot_run()
 
     pen_lifts = 0

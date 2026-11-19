@@ -49,8 +49,14 @@ _SETTINGS: list[_Setting] = [
     _Setting("pause_after_job_default", bool, True),
     _Setting("delete_on_complete_default", bool, False),
     _Setting("speed_pendown_default", int, 25, lambda v: 1 <= v <= 110),
-    _Setting("speed_penup_default", int, 75, lambda v: 1 <= v <= 110),
-    _Setting("acceleration_default", int, 75, lambda v: 1 <= v <= 100),
+    _Setting("speed_penup_default", int, 60, lambda v: 1 <= v <= 110),
+    _Setting("acceleration_default", int, 50, lambda v: 1 <= v <= 100),
+    _Setting("servo_rest_lift_interval_default", int, 1000,
+             lambda v: v in (0, 500, 1000, 2000)),
+    _Setting("pen_pos_up_default", int, 60, lambda v: 40 <= v <= 90),
+    _Setting("pen_pos_down_default", int, 30, lambda v: 10 <= v <= 60),
+    _Setting("pen_rate_raise_default", int, 60, lambda v: 20 <= v <= 80),
+    _Setting("pen_rate_lower_default", int, 40, lambda v: 20 <= v <= 80),
     _Setting("optimize_svg_default", bool, True),
     _Setting("optimize_svg_tolerance_default_mm", float, 0.10,
              lambda v: 0.01 <= v <= 10.0),
@@ -112,6 +118,21 @@ def _load_from_disk() -> None:
             log.exception("config: could not parse %s; using defaults", CONFIG_PATH)
             data = {}
 
+    # v1.5 safety migration: installations with the old timer schema receive
+    # the new lift-count policy and conservative motion defaults once. Later
+    # user edits remain untouched because the marker key will then exist.
+    migrated = "servo_rest_lift_interval_default" not in data
+    if migrated:
+        data.update({
+            "speed_penup_default": 60,
+            "acceleration_default": 50,
+            "servo_rest_lift_interval_default": 1000,
+            "pen_pos_up_default": 60,
+            "pen_pos_down_default": 30,
+            "pen_rate_raise_default": 60,
+            "pen_rate_lower_default": 40,
+        })
+
     for s in _SETTINGS:
         if s.name not in data:
             continue
@@ -131,6 +152,8 @@ def _load_from_disk() -> None:
         API_KEY = api.strip()
     else:
         API_KEY = secrets.token_urlsafe(24)
+        _save_to_disk()
+    if migrated:
         _save_to_disk()
 
 

@@ -123,6 +123,17 @@ def _load_from_disk() -> None:
         if not (UPLOAD_DIR / f"{job['svg_id']}.svg").exists():
             log.info("state: dropping job %s — source SVG missing", job.get("job_id"))
             continue
+        # v1.5 replaced elapsed-time cooling with real lift-cycle counting and
+        # added bounded pen-lift motion settings. Old persisted jobs inherit the
+        # conservative defaults instead of retaining the obsolete timer.
+        job.pop("servo_rest_interval_minutes", None)
+        job.pop("servo_rest_due_at", None)
+        job.setdefault("servo_rest_lift_interval", 1000)
+        job.setdefault("servo_lifts_since_rest", 0)
+        job.setdefault("pen_pos_up", 60)
+        job.setdefault("pen_pos_down", 30)
+        job.setdefault("pen_rate_raise", 60)
+        job.setdefault("pen_rate_lower", 40)
         status = job.get("status")
         resume_path = job.get("resume_path")
         resume_ok = bool(resume_path) and Path(resume_path).exists()
@@ -275,7 +286,7 @@ def _make_record(data: dict) -> dict:
         "distance_total_m": None,
         "pen_lifts": None,
         "resume_path": None,
-        "servo_rest_due_at": None,
+        "servo_lifts_since_rest": 0,
         "servo_rest_until": None,
         "pause_reason": None,
         "error": None,

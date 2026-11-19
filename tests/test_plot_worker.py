@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app import plot_worker
 
@@ -68,6 +68,50 @@ class PlotterPortTests(unittest.TestCase):
         self.assertEqual((stopped, output), (0, "resume-svg"))
         self.assertIs(ad.options.port, serial_port)
         self.assertFalse(ad.disconnected)
+
+
+class LiftCounterTests(unittest.TestCase):
+    def tearDown(self):
+        plot_worker._auto_rest_requested.clear()
+
+    def test_requests_rest_on_configured_real_lift(self):
+        pen = SimpleNamespace(phys=SimpleNamespace(z_up=False))
+
+        def raise_pen(_ad):
+            pen.phys.z_up = True
+
+        pen.pen_raise = raise_pen
+        ad = SimpleNamespace(pen=pen, transmit_pause_request=Mock())
+        job = {
+            "job_id": "job",
+            "servo_rest_lift_interval": 3,
+            "servo_lifts_since_rest": 0,
+        }
+
+        with patch.object(plot_worker.state, "update_job") as update:
+            plot_worker._install_lift_counter(ad, job)
+            for _ in range(3):
+                pen.phys.z_up = False
+                pen.pen_raise(ad)
+
+        self.assertEqual(ad._servo_lifts_since_rest, 3)
+        ad.transmit_pause_request.assert_called_once_with()
+        update.assert_called_once_with("job", servo_lifts_since_rest=3)
+
+    def test_does_not_count_redundant_raise_command(self):
+        pen = SimpleNamespace(phys=SimpleNamespace(z_up=True))
+        pen.pen_raise = lambda _ad: None
+        ad = SimpleNamespace(pen=pen, transmit_pause_request=Mock())
+
+        plot_worker._install_lift_counter(ad, {
+            "job_id": "job",
+            "servo_rest_lift_interval": 500,
+            "servo_lifts_since_rest": 12,
+        })
+        pen.pen_raise(ad)
+
+        self.assertEqual(ad._servo_lifts_since_rest, 12)
+        ad.transmit_pause_request.assert_not_called()
 
 
 if __name__ == "__main__":

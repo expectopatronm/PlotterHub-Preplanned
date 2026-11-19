@@ -74,7 +74,7 @@ All fields are optional. Unspecified booleans, speeds, and `selected` flags fall
   "pause_between_layers": true,       // Pause for pen change between selected layers (multi-layer only).
   "pause_after_job":      true,       // Pause after this job finishes (paper / pen swap before next).
   "delete_on_complete":   false,      // Auto-remove the job and its uploaded SVG once complete.
-  "servo_rest_interval_minutes": 15,  // 0 (off), 15, 30, or 45; each rest lasts 3 minutes.
+  "servo_rest_lift_interval": 1000,   // 0 (off), 500, 1000, or 2000 lifts; each rest lasts 3 minutes.
 
   // Request-only directive (not stored on the job record). When `true` AND
   // no other job is in a runnable or in-progress state (queued / paused /
@@ -88,8 +88,12 @@ All fields are optional. Unspecified booleans, speeds, and `selected` flags fall
   // Plotter speed — omit any field to inherit the server default.
   // Out-of-range values are silently clamped to the bounds.
   "speed_pendown": 30,                // 1–110
-  "speed_penup":   80,                // 1–110
+  "speed_penup":   60,                // 1–110
   "acceleration":  50,                // 1–100
+  "pen_pos_up":    60,                // 40–90
+  "pen_pos_down":  30,                // 10–60; must be at least 10 below pen_pos_up
+  "pen_rate_raise": 60,               // 20–80
+  "pen_rate_lower": 40,               // 20–80
 
   // SVG optimization (vpype). Omit any field to inherit the server default.
   // The optimized SVG is cached per job and reused across re-plots; changing
@@ -108,8 +112,8 @@ All fields are optional. Unspecified booleans, speeds, and `selected` flags fall
       "type": "pattern" | "text" | "svg" | "calibration" | "image",  // Optional — drives a small icon in the UI. Other values are accepted and fall back to a generic icon.
       "selected": false,              // Optional, default true. `false` excludes the layer from the plot.
       "speed_pendown": 25,            // Optional 1–110 — pen-down speed for this layer only.
-      "speed_penup": 75,              // Optional 1–110 — pen-up speed for this layer only.
-      "acceleration": 75,             // Optional 1–100 — acceleration for this layer only.
+      "speed_penup": 60,              // Optional 1–110 — pen-up speed for this layer only.
+      "acceleration": 50,             // Optional 1–100 — acceleration for this layer only.
       "pen": {                        // Optional — the pen loaded for this layer.
         "name": "Uni Posca PC-5M White"  // Display only; shown after the layer name.
       }
@@ -178,14 +182,14 @@ Layer types are decorative — the icon is shown in the layer list:
   "pause_between_layers": true,       // From server-side defaults (Settings).
   "pause_after_job": true,
   "delete_on_complete": false,
-  "servo_rest_interval_minutes": 15,
-  "servo_rest_due_at": null,          // Epoch seconds while counting down to a rest.
+  "servo_rest_lift_interval": 1000,
+  "servo_lifts_since_rest": 0,        // Actual down-to-up cycles since the last cooling break.
   "servo_rest_until": null,           // Epoch seconds while an automatic rest is active.
   "pause_reason": null,               // "servo_rest" or "manual" while paused.
   "resume_position_y_mm": null,       // Explicit restart-line position, when selected.
   "speed_pendown": 25,
-  "speed_penup": 75,
-  "acceleration": 75
+  "speed_penup": 60,
+  "acceleration": 50
   // ... margins, transforms, timing fields, etc.
 }
 ```
@@ -293,7 +297,9 @@ Editable fields:
 | `speed_pendown`, `speed_penup` | int | 1–110 |
 | `acceleration` | int | 1–100 |
 | `pause_between_layers`, `pause_after_job`, `delete_on_complete` | bool | |
-| `servo_rest_interval_minutes` | int | `0`, `15`, `30`, or `45` |
+| `servo_rest_lift_interval` | int | `0`, `500`, `1000`, or `2000` |
+| `pen_pos_up`, `pen_pos_down` | int | Safe ranges `40–90` / `10–60`; at least 10 points apart |
+| `pen_rate_raise`, `pen_rate_lower` | int | Safe range `20–80` |
 | `optimize_svg` | bool | Run the vpype optimization pipeline before planning. |
 | `optimize_svg_tolerance_mm` | number | 0.01–10.0 |
 | `optimize_svg_linemerge`, `optimize_svg_linesimplify`, `optimize_svg_linesort`, `optimize_svg_reloop` | bool | Per-step toggles for the vpype pipeline. |
@@ -301,10 +307,10 @@ Editable fields:
 
 Returns the full updated job record. **`409 Conflict`** if the job is currently active (`plotting`, `planning`, `paused`, `awaiting_pen_change`, `homing`).
 
-The related `servo_rest_due_at`, `servo_rest_until`, `pause_reason`, and
+The related `servo_lifts_since_rest`, `servo_rest_until`, `pause_reason`, and
 `resume_position_y_mm` fields are read-only runtime state. Browser clients use
-the two epoch timestamps to render the next-rest and cooling countdowns without
-requiring a server message every second.
+the lift counter for the next-rest budget and the epoch timestamp for the
+cooling countdown.
 
 A side-effect to be aware of: editing a job that's in a terminal state (`completed`, `failed`, `cancelled`) automatically transitions it back to `queued` so a re-plot doesn't need a separate `/requeue` call.
 
@@ -375,8 +381,13 @@ Returns the current snapshot. The `api_key` is never echoed back — clients alr
   "pause_after_job_default": true,
   "delete_on_complete_default": false,
   "speed_pendown_default": 25,                  // 1–110
-  "speed_penup_default": 75,                    // 1–110
-  "acceleration_default": 75,                   // 1–100
+  "speed_penup_default": 60,                    // 1–110
+  "acceleration_default": 50,                   // 1–100
+  "servo_rest_lift_interval_default": 1000,     // 0, 500, 1000, or 2000
+  "pen_pos_up_default": 60,                     // 40–90
+  "pen_pos_down_default": 30,                   // 10–60
+  "pen_rate_raise_default": 60,                 // 20–80
+  "pen_rate_lower_default": 40,                 // 20–80
   "optimize_svg_default": true,                 // Run vpype before plotting on new jobs
   "optimize_svg_tolerance_default_mm": 0.10,    // 0.01–10.0
   "optimize_svg_linemerge_default": true,
@@ -402,6 +413,9 @@ Body is sparse JSON — only the fields you send are applied. Returns the new sn
 | `speed_pendown_default` | int 1–110 |
 | `speed_penup_default` | int 1–110 |
 | `acceleration_default` | int 1–100 |
+| `servo_rest_lift_interval_default` | int: `0`, `500`, `1000`, or `2000` |
+| `pen_pos_up_default`, `pen_pos_down_default` | int: safe ranges `40–90` / `10–60` |
+| `pen_rate_raise_default`, `pen_rate_lower_default` | int 20–80 |
 | `optimize_svg_default` | bool |
 | `optimize_svg_tolerance_default_mm` | float 0.01–10.0 |
 | `optimize_svg_linemerge_default`, `optimize_svg_linesimplify_default`, `optimize_svg_linesort_default`, `optimize_svg_reloop_default` | bool |

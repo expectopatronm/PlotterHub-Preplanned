@@ -169,8 +169,8 @@
             <label class="field slider">
               <span class="field-label" data-i18n="speed.penup_label">Pen-up speed (1–110)</span>
               <div class="slider-row">
-                <input type="range" id="settings-speed-penup-slider" min="1" max="110" step="1" value="75" />
-                <input type="number" id="settings-speed-penup" min="1" max="110" step="1" value="75" />
+                <input type="range" id="settings-speed-penup-slider" min="1" max="110" step="1" value="60" />
+                <input type="number" id="settings-speed-penup" min="1" max="110" step="1" value="60" />
               </div>
             </label>
 
@@ -209,10 +209,26 @@
       <details class="advanced-settings"><summary>Advanced settings</summary><section class="card-section"><div class="card-section-body"><details class="extra"><summary>Acceleration</summary><label class="field slider">
               <span class="field-label" data-i18n="speed.accel_label">Acceleration (1–100)</span>
               <div class="slider-row">
-                <input type="range" id="settings-accel-slider" min="1" max="100" step="1" value="75" />
-                <input type="number" id="settings-accel" min="1" max="100" step="1" value="75" />
+                <input type="range" id="settings-accel-slider" min="1" max="100" step="1" value="50" />
+                <input type="number" id="settings-accel" min="1" max="100" step="1" value="50" />
               </div>
             </label></details>
+            <label class="field">
+              <span class="field-label">Servo cooling interval</span>
+              <select id="settings-servo-rest-lifts">
+                <option value="0">Off</option>
+                <option value="500">Every 500 pen lifts</option>
+                <option value="1000" selected>Every 1,000 pen lifts</option>
+                <option value="2000">Every 2,000 pen lifts</option>
+              </select>
+              <small>Rests for 3 minutes, then resumes automatically.</small>
+            </label>
+            <details class="extra"><summary>Pen-lift servo</summary><div class="slider-stack">
+              <label class="field slider"><span class="field-label">Pen-up position</span><div class="slider-row"><input type="range" id="settings-pen-pos-up-slider" min="40" max="90" value="60" /><input type="number" id="settings-pen-pos-up" min="40" max="90" value="60" /></div></label>
+              <label class="field slider"><span class="field-label">Pen-down position</span><div class="slider-row"><input type="range" id="settings-pen-pos-down-slider" min="10" max="60" value="30" /><input type="number" id="settings-pen-pos-down" min="10" max="60" value="30" /></div></label>
+              <label class="field slider"><span class="field-label">Raise rate</span><div class="slider-row"><input type="range" id="settings-pen-rate-raise-slider" min="20" max="80" value="60" /><input type="number" id="settings-pen-rate-raise" min="20" max="80" value="60" /></div></label>
+              <label class="field slider"><span class="field-label">Lower rate</span><div class="slider-row"><input type="range" id="settings-pen-rate-lower-slider" min="20" max="80" value="40" /><input type="number" id="settings-pen-rate-lower" min="20" max="80" value="40" /></div></label>
+            </div></details>
 <label class="inline-check">
             <input type="checkbox" id="settings-optimize" />
             <span data-i18n="optimize.enable">Optimize SVG before plotting</span>
@@ -368,7 +384,7 @@
             <div class="camera-stage">
               <img id="camera-feed" alt="Live view of the plotter" hidden />
               <div id="camera-message" class="camera-message">
-                <img class="camera-status-icon" src="/static/assets/camera-tlr.png" alt="" aria-hidden="true" />
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 15h9l3-5h12l3 5h9v25H6z"/><circle cx="24" cy="27" r="8"/></svg>
                 <span><strong>Checking camera…</strong><small>Live view starts automatically.</small></span>
               </div>
             </div>
@@ -508,17 +524,23 @@
                   <label class="field slider">
                     <span class="field-label" data-i18n="speed.penup_label">Pen-up speed (1–110)</span>
                     <div class="slider-row">
-                      <input type="range" class="speed-penup-slider" min="1" max="110" step="1" value="75" />
-                      <input type="number" class="speed-penup" value="75" min="1" max="110" step="1" />
+                      <input type="range" class="speed-penup-slider" min="1" max="110" step="1" value="60" />
+                      <input type="number" class="speed-penup" value="60" min="1" max="110" step="1" />
                     </div>
                   </label>
                   <details class="extra"><summary>Acceleration</summary><label class="field slider">
                     <span class="field-label" data-i18n="speed.accel_label">Acceleration (1–100)</span>
                     <div class="slider-row">
-                      <input type="range" class="accel-slider" min="1" max="100" step="1" value="75" />
-                      <input type="number" class="accel" value="75" min="1" max="100" step="1" />
+                      <input type="range" class="accel-slider" min="1" max="100" step="1" value="50" />
+                      <input type="number" class="accel" value="50" min="1" max="100" step="1" />
                     </div>
                   </label></details>
+                  <details class="extra"><summary>Pen-lift servo</summary><div class="slider-stack">
+                    <label class="field slider"><span class="field-label">Pen-up position</span><div class="slider-row"><input type="range" class="pen-pos-up-slider" min="40" max="90" value="60" /><input type="number" class="pen-pos-up" min="40" max="90" value="60" /></div></label>
+                    <label class="field slider"><span class="field-label">Pen-down position</span><div class="slider-row"><input type="range" class="pen-pos-down-slider" min="10" max="60" value="30" /><input type="number" class="pen-pos-down" min="10" max="60" value="30" /></div></label>
+                    <label class="field slider"><span class="field-label">Raise rate</span><div class="slider-row"><input type="range" class="pen-rate-raise-slider" min="20" max="80" value="60" /><input type="number" class="pen-rate-raise" min="20" max="80" value="60" /></div></label>
+                    <label class="field slider"><span class="field-label">Lower rate</span><div class="slider-row"><input type="range" class="pen-rate-lower-slider" min="20" max="80" value="40" /><input type="number" class="pen-rate-lower" min="20" max="80" value="40" /></div></label>
+                  </div></details>
                 </div>
               </div>
             </section>
@@ -679,14 +701,14 @@
               </header>
               <div class="card-section-body">
                 <label class="field servo-rest-field">
-                  <span class="field-label" data-i18n="job.servo_rest_interval">Servo rest interval</span>
+                  <span class="field-label" data-i18n="job.servo_rest_interval">Servo cooling interval</span>
                   <select class="servo-rest-interval">
                     <option value="0" data-i18n="job.servo_rest_off">Off</option>
-                    <option value="15" selected data-i18n="job.servo_rest_15">Every 15 minutes</option>
-                    <option value="30" data-i18n="job.servo_rest_30">Every 30 minutes</option>
-                    <option value="45" data-i18n="job.servo_rest_45">Every 45 minutes</option>
+                    <option value="500" data-i18n="job.servo_rest_500">Every 500 pen lifts</option>
+                    <option value="1000" selected data-i18n="job.servo_rest_1000">Every 1,000 pen lifts</option>
+                    <option value="2000" data-i18n="job.servo_rest_2000">Every 2,000 pen lifts</option>
                   </select>
-                  <small data-i18n="job.servo_rest_hint">Raises the pen at the next lift and rests for 3 minutes.</small>
+                  <small data-i18n="job.servo_rest_hint">Rests for 3 minutes after the selected number of lift cycles.</small>
                 </label>
                 <div class="multi-layer-options" hidden>
                   <label class="inline-check">

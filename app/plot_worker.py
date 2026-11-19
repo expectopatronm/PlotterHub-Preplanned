@@ -54,6 +54,7 @@ _POSITION_POLL_INTERVAL_S = 0.1
 # Standard servos power down 60 seconds after motion stops. A three-minute
 # pause therefore gives the pen-lift servo about two full minutes unpowered.
 _AUTO_REST_DURATION_S = 3 * 60
+_LIFT_COUNT_PERSIST_EVERY = 50
 _MAX_LIVE_TRACE_POINTS = 200_000
 _MAX_LIVE_TRACE_PATHS = 10_000
 _auto_rest_requested = threading.Event()
@@ -153,6 +154,10 @@ def _preview_cache_key(svg_path: Path, layer_indices: list[int], job: dict) -> s
         "sd": job["speed_pendown"],
         "su": job["speed_penup"],
         "acc": job["acceleration"],
+        "ppu": job.get("pen_pos_up", config.PEN_POS_UP_DEFAULT),
+        "ppd": job.get("pen_pos_down", config.PEN_POS_DOWN_DEFAULT),
+        "prr": job.get("pen_rate_raise", config.PEN_RATE_RAISE_DEFAULT),
+        "prl": job.get("pen_rate_lower", config.PEN_RATE_LOWER_DEFAULT),
     }
     h.update(json.dumps(payload, sort_keys=True).encode())
     return h.hexdigest()
@@ -196,12 +201,6 @@ def _position_poll_loop() -> None:
                         state.emit_position(x_in * 25.4, y_in * 25.4, pen_down,
                                             ad._position_job_id, paper_x, paper_y)
                         last = key
-                rest_deadline = getattr(ad, "_auto_rest_deadline", None)
-                if (rest_deadline is not None and time.monotonic() >= rest_deadline
-                        and not _auto_rest_requested.is_set()
-                        and not state.pause_at_pen_up_pending()):
-                    _auto_rest_requested.set()
-                    state.set_pause_at_pen_up_pending(True)
                 if z_up is True and state.pause_at_pen_up_pending():
                     state.set_pause_at_pen_up_pending(False)
                     try:
@@ -353,6 +352,34 @@ class TracedAxiDraw(axidraw.AxiDraw):
             self._trace_started = False
             state.update_plot_trace(self._trace_job_id, distance)
 
+
+def _install_lift_counter(ad: TracedAxiDraw, job: dict) -> None:
+    """Count real down-to-up servo moves and pause at the configured limit."""
+    interval = int(job.get("servo_rest_lift_interval", 1000))
+    ad._servo_lifts_since_rest = int(job.get("servo_lifts_since_rest", 0))
+    if interval <= 0:
+        return
+
+    original_raise = ad.pen.pen_raise
+
+    def counted_raise(ad_ref) -> None:
+        was_up = ad.pen.phys.z_up
+        original_raise(ad_ref)
+        if was_up is not False or ad.pen.phys.z_up is not True:
+            return
+
+        ad._servo_lifts_since_rest += 1
+        count = ad._servo_lifts_since_rest
+        if (count >= interval and not _auto_rest_requested.is_set()
+                and not state.pause_at_pen_up_pending()):
+            _auto_rest_requested.set()
+            state.update_job(job["job_id"], servo_lifts_since_rest=count)
+            ad_ref.transmit_pause_request()
+        elif count % _LIFT_COUNT_PERSIST_EVERY == 0:
+            state.update_job(job["job_id"], servo_lifts_since_rest=count)
+
+    ad.pen.pen_raise = counted_raise
+
 def _run_stage(current_svg: Path, mode: str, job: dict,
                stage: dict | None = None, port=None) -> tuple[int, str]:
     global _current_ad
@@ -372,6 +399,10 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
         ad.options.speed_pendown = speeds.get("speed_pendown", job["speed_pendown"])
         ad.options.speed_penup = speeds.get("speed_penup", job["speed_penup"])
         ad.options.accel = speeds.get("acceleration", job["acceleration"])
+        ad.options.pen_pos_up = job.get("pen_pos_up", config.PEN_POS_UP_DEFAULT)
+        ad.options.pen_pos_down = job.get("pen_pos_down", config.PEN_POS_DOWN_DEFAULT)
+        ad.options.pen_rate_raise = job.get("pen_rate_raise", config.PEN_RATE_RAISE_DEFAULT)
+        ad.options.pen_rate_lower = job.get("pen_rate_lower", config.PEN_RATE_LOWER_DEFAULT)
         ad._position_job_id = job["job_id"]
         ad._trace_paper_width = job["paper_width_mm"]
         ad._trace_paper_height = job["paper_height_mm"]
@@ -379,18 +410,14 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
         if stage is not None and mode in ("plot", "res_plot"):
             ad._trace_job_id = job["job_id"]
             ad._trace_reset = mode == "plot" and job.get("current_stage_index", 0) == 0
-            rest_minutes = int(job.get("servo_rest_interval_minutes", 15))
-            if rest_minutes > 0:
-                ad._auto_rest_deadline = time.monotonic() + rest_minutes * 60
-                state.update_job(job["job_id"],
-                                 servo_rest_due_at=time.time() + rest_minutes * 60,
-                                 servo_rest_until=None, pause_reason=None)
-            else:
-                state.update_job(job["job_id"], servo_rest_due_at=None,
-                                 servo_rest_until=None, pause_reason=None)
+            _install_lift_counter(ad, job)
+            state.update_job(job["job_id"], servo_rest_until=None, pause_reason=None)
         _current_ad = ad
         _start_position_poll()
         output_svg = ad.plot_run(output=True)
+        if hasattr(ad, "_servo_lifts_since_rest"):
+            state.update_job_silent(
+                job["job_id"], servo_lifts_since_rest=ad._servo_lifts_since_rest)
         return ad.plot_status.stopped, output_svg
     finally:
         _stop_position_poll()
@@ -414,6 +441,10 @@ def _run_preview(preview_svg_path: Path, job: dict,
         str(job["speed_pendown"]),
         str(job["speed_penup"]),
         str(job["acceleration"]),
+        str(job.get("pen_pos_up", config.PEN_POS_UP_DEFAULT)),
+        str(job.get("pen_pos_down", config.PEN_POS_DOWN_DEFAULT)),
+        str(job.get("pen_rate_raise", config.PEN_RATE_RAISE_DEFAULT)),
+        str(job.get("pen_rate_lower", config.PEN_RATE_LOWER_DEFAULT)),
     ]
     with _preview_lock:
         proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -990,6 +1021,7 @@ def _run_job(job_id: str) -> None:
 
 
 def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
+    _auto_rest_requested.clear()
     plotter_port = _PlotterPort()
     try:
         _run_staged_loop_inner(job_id, svg_path, first_mode, plotter_port)
@@ -1048,7 +1080,7 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
             log.warning("plotink IndexError; treating as plotter-not-ready")
             state.update_job(job_id, status="failed",
                              error="Plotter not ready. Wait a moment after power-on and try again.",
-                             servo_rest_due_at=None, servo_rest_until=None,
+                             servo_rest_until=None,
                              pause_reason=None)
             return
 
@@ -1060,7 +1092,7 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
                 _auto_rest_requested.clear()
                 _cancel_flag.clear()
                 state.update_job(job_id, status="homing", resume_path=str(resume_path),
-                                 servo_rest_due_at=None, servo_rest_until=None,
+                                 servo_rest_until=None,
                                  pause_reason=None)
                 try:
                     _run_stage(resume_path, "res_home", job, stage,
@@ -1068,7 +1100,7 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
                 except Exception:
                     log.exception("res_home failed")
                 state.update_job(job_id, status="cancelled", resume_path=None,
-                                 servo_rest_due_at=None, servo_rest_until=None,
+                                 servo_rest_until=None,
                                  pause_reason=None)
                 return
             automatic_rest = _auto_rest_requested.is_set()
@@ -1089,9 +1121,10 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
                 plotter_port.close()
                 checkpoint_reason = "manual-pause"
             state.update_job(job_id, status="paused", resume_path=str(resume_path),
-                             resume_position_y_mm=resume_y, servo_rest_due_at=None,
+                             resume_position_y_mm=resume_y,
                              servo_rest_until=rest_until_epoch,
-                             pause_reason="servo_rest" if automatic_rest else "manual")
+                             pause_reason="servo_rest" if automatic_rest else "manual",
+                             **({"servo_lifts_since_rest": 0} if automatic_rest else {}))
             if not automatic_rest:
                 _start_button_poll(job_id)
             _maintenance_checkpoint(job_id, checkpoint_reason)
@@ -1135,7 +1168,7 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
                     except Exception:
                         log.exception("res_home failed")
                     state.update_job(job_id, status="cancelled", resume_path=None,
-                                     servo_rest_due_at=None, servo_rest_until=None,
+                                     servo_rest_until=None,
                                      pause_reason=None)
                     return
                 time.sleep(0.1)
@@ -1143,7 +1176,7 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
 
         if stopped != STOPPED_COMPLETED:
             state.update_job(job_id, status="failed", error=_format_stopped(stopped),
-                             servo_rest_due_at=None, servo_rest_until=None,
+                             servo_rest_until=None,
                              pause_reason=None)
             return
 
@@ -1152,7 +1185,7 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
         new_stages[i] = dict(new_stages[i], status="done")
         next_i = i + 1
         state.update_job(job_id, stages=new_stages, current_stage_index=next_i,
-                         resume_path=None, servo_rest_due_at=None,
+                         resume_path=None,
                          servo_rest_until=None, pause_reason=None)
 
         if next_i < len(new_stages):
@@ -1190,7 +1223,7 @@ def _run_staged_loop_inner(job_id: str, svg_path: Path, first_mode: str,
             continue
         # No more stages
         state.update_job(job_id, status="completed", resume_path=None,
-                         servo_rest_due_at=None, servo_rest_until=None,
+                         servo_rest_until=None,
                          pause_reason=None)
         if job.get("delete_on_complete", False):
             from .main import delete_svg_files

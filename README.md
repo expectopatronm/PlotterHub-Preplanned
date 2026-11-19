@@ -69,7 +69,7 @@ Highlights added by this fork:
 - A self-bootstrapping Windows planner keeps AxiDraw dependencies inside the repository.
 - Preplanned files carry source dimensions, rotation metadata, and time/distance estimates.
 - The Pi bypasses optimization, filtering, transforms, and preview planning for validated Plobs.
-- A paused plot can safely adopt new pen-down speed, pen-up speed, and acceleration values before resuming.
+- A paused plot can safely adopt new XY and pen-lift motion settings before resuming.
 - Large uploads stream to disk rather than being duplicated in Raspberry Pi memory.
 
 ### Live camera view
@@ -83,14 +83,12 @@ without starting a capture process.
 
 ### Long plots: servo rests and restart positioning
 
-Each job has a **Servo rest interval** under **Job Options**. Choose Off, 15,
-30, or 45 minutes before starting the job. When an interval expires, Plotter
-Hub waits for the next pen lift, pauses with the pen raised for three minutes,
-and then resumes automatically. The default interval is 15 minutes. A live
-clock in the bottom control bar counts down to **Next rest**. During the pause,
-that same clock changes to **Cooling** and counts down the three-minute break;
-after auto-resume it returns to the next-rest countdown. The clock hands track
-the same remaining time as the numeric display.
+Each job has a **Servo cooling interval** under **Job Options**. Choose Off or
+500, 1,000, or 2,000 pen lifts. PlotterHub counts actual down-to-up servo moves,
+pauses immediately after the selected lift with the pen raised for three
+minutes, and then resumes automatically. The default is 1,000 lifts. The
+bottom control bar shows the remaining lift budget; during the pause it changes
+to **Cooling** and counts down the three-minute break.
 
 Automatic rests keep the same USB session open so the XY motors retain their
 holding state and the resumed run uses the same physical coordinate frame. The
@@ -144,8 +142,8 @@ MIT license and adds the preplanning and large-SVG workflow described above.
 - Staged plotting: optional pause between layers for pen changes
 - Paper presets (A0–A5, B0–B5, Letter, Legal, Ledger, ANSI C–E, Custom) + orientation
 - 4-sided margins and fit-content-to-page
-- Configurable pen-down / pen-up speed and acceleration
-- Per-job servo cooling rests: off or every 15, 30, or 45 minutes
+- Conservative XY and pen-lift motion defaults with bounded per-job controls
+- Lift-count servo cooling: off or every 500, 1,000, or 2,000 actual pen lifts; each three-minute rest auto-resumes
 - Optional [vpype](https://vpype.readthedocs.io/) optimization (linemerge / linesimplify / linesort / reloop) before plotting; cached per job and reused across re-plots
 
 **During the plot**

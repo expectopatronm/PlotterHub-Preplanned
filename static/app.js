@@ -66,8 +66,13 @@ let appSettings = {
   pause_after_job_default: true,
   delete_on_complete_default: false,
   speed_pendown_default: 25,
-  speed_penup_default: 75,
-  acceleration_default: 75,
+  speed_penup_default: 60,
+  acceleration_default: 50,
+  servo_rest_lift_interval_default: 1000,
+  pen_pos_up_default: 60,
+  pen_pos_down_default: 30,
+  pen_rate_raise_default: 60,
+  pen_rate_lower_default: 40,
   optimize_svg_default: false,
   optimize_svg_tolerance_default_mm: 0.10,
   optimize_svg_linemerge_default: true,
@@ -262,7 +267,7 @@ async function uploadAndQueue(file) {
       pause_between_layers: appSettings.pause_between_layers_default,
       pause_after_job: appSettings.pause_after_job_default,
       delete_on_complete: appSettings.delete_on_complete_default,
-      servo_rest_interval_minutes: 15,
+      servo_rest_lift_interval: appSettings.servo_rest_lift_interval_default,
       paper_width_mm: w,
       paper_height_mm: h,
       margin_top_mm: 0,
@@ -277,6 +282,10 @@ async function uploadAndQueue(file) {
       speed_pendown: appSettings.speed_pendown_default,
       speed_penup: appSettings.speed_penup_default,
       acceleration: appSettings.acceleration_default,
+      pen_pos_up: appSettings.pen_pos_up_default,
+      pen_pos_down: appSettings.pen_pos_down_default,
+      pen_rate_raise: appSettings.pen_rate_raise_default,
+      pen_rate_lower: appSettings.pen_rate_lower_default,
       optimize_svg: appSettings.optimize_svg_default,
       optimize_svg_tolerance_mm: appSettings.optimize_svg_tolerance_default_mm,
       optimize_svg_linemerge: appSettings.optimize_svg_linemerge_default,
@@ -699,16 +708,13 @@ function renderServoRestStatus() {
   let seconds = null;
   let mode = "";
 
-  if (active?.status === "plotting" && active.servo_rest_due_at) {
-    seconds = active.servo_rest_due_at - now;
-    if (seconds > 0) {
-      label = "Next rest";
-      note = "Automatic cooling break";
-    } else {
-      label = "Rest pending";
-      note = "Waiting for pen lift";
-      mode = "pending";
-    }
+  if (active?.status === "plotting" && active.servo_rest_lift_interval > 0) {
+    const remaining = Math.max(0,
+      active.servo_rest_lift_interval - (active.servo_lifts_since_rest || 0));
+    label = remaining ? "Next rest" : "Rest pending";
+    note = remaining ? "Servo lift budget" : "Pausing safely";
+    mode = remaining ? "" : "pending";
+    servoRestCountdown.textContent = `${remaining.toLocaleString()} lifts`;
   } else if (active?.status === "paused" && active.pause_reason === "servo_rest" && active.servo_rest_until) {
     seconds = active.servo_rest_until - now;
     label = "Cooling";
@@ -716,13 +722,14 @@ function renderServoRestStatus() {
     mode = "cooling";
   }
 
-  servoRestStatus.hidden = seconds == null;
-  if (seconds == null) return;
+  const visible = seconds != null || (active?.status === "plotting" && active.servo_rest_lift_interval > 0);
+  servoRestStatus.hidden = !visible;
+  if (!visible) return;
   servoRestStatus.className = `servo-rest-status ${mode}`.trim();
   servoRestLabel.textContent = label;
-  servoRestCountdown.textContent = formatRestCountdown(seconds);
+  if (seconds != null) servoRestCountdown.textContent = formatRestCountdown(seconds);
   servoRestNote.textContent = note;
-  updateRestClockHands(seconds);
+  if (seconds != null) updateRestClockHands(seconds);
   servoRestStatus.setAttribute("aria-label", `${label}: ${servoRestCountdown.textContent}. ${note}`);
 }
 
@@ -844,10 +851,14 @@ function createCardForJob(job) {
   card.querySelector(".speed-pendown").value = job.speed_pendown;
   card.querySelector(".speed-penup").value = job.speed_penup;
   card.querySelector(".accel").value = job.acceleration;
+  card.querySelector(".pen-pos-up").value = job.pen_pos_up ?? appSettings.pen_pos_up_default;
+  card.querySelector(".pen-pos-down").value = job.pen_pos_down ?? appSettings.pen_pos_down_default;
+  card.querySelector(".pen-rate-raise").value = job.pen_rate_raise ?? appSettings.pen_rate_raise_default;
+  card.querySelector(".pen-rate-lower").value = job.pen_rate_lower ?? appSettings.pen_rate_lower_default;
   card.querySelector(".pause-between-layers").checked = job.pause_between_layers;
   card.querySelector(".pause-after-job").checked = job.pause_after_job;
   card.querySelector(".delete-on-complete").checked = !!job.delete_on_complete;
-  card.querySelector(".servo-rest-interval").value = String(job.servo_rest_interval_minutes ?? 15);
+  card.querySelector(".servo-rest-interval").value = String(job.servo_rest_lift_interval ?? 1000);
   card.querySelector(".optimize").checked = !!job.optimize_svg;
   card.querySelector(".optimize-linemerge").checked = job.optimize_svg_linemerge !== false;
   card.querySelector(".optimize-linesimplify").checked = job.optimize_svg_linesimplify !== false;
@@ -922,7 +933,11 @@ function createCardForJob(job) {
   card.querySelector(".optimize-tolerance").addEventListener("change", () => queueCardUpdate(card));
   [card.querySelector(".speed-pendown"),
    card.querySelector(".speed-penup"),
-   card.querySelector(".accel")]
+   card.querySelector(".accel"),
+   card.querySelector(".pen-pos-up"),
+   card.querySelector(".pen-pos-down"),
+   card.querySelector(".pen-rate-raise"),
+   card.querySelector(".pen-rate-lower")]
     .forEach((el) => el.addEventListener("change", () => queueCardUpdate(card)));
 
   const transformInputs = [
@@ -947,6 +962,10 @@ function createCardForJob(job) {
   pairSlider(card, ".speed-pendown", ".speed-pendown-slider");
   pairSlider(card, ".speed-penup", ".speed-penup-slider");
   pairSlider(card, ".accel", ".accel-slider");
+  pairSlider(card, ".pen-pos-up", ".pen-pos-up-slider");
+  pairSlider(card, ".pen-pos-down", ".pen-pos-down-slider");
+  pairSlider(card, ".pen-rate-raise", ".pen-rate-raise-slider");
+  pairSlider(card, ".pen-rate-lower", ".pen-rate-lower-slider");
 
   // Collapsible section headers
   card.querySelectorAll(".card-section-head").forEach((head) => {
@@ -1404,6 +1423,10 @@ function resetParameters(card) {
     [".speed-pendown", appSettings.speed_pendown_default],
     [".speed-penup", appSettings.speed_penup_default],
     [".accel", appSettings.acceleration_default],
+    [".pen-pos-up", appSettings.pen_pos_up_default],
+    [".pen-pos-down", appSettings.pen_pos_down_default],
+    [".pen-rate-raise", appSettings.pen_rate_raise_default],
+    [".pen-rate-lower", appSettings.pen_rate_lower_default],
   ];
   for (const [sel, val] of pairs) {
     const el = card.querySelector(sel);
@@ -1833,10 +1856,14 @@ async function sendCardUpdate(card, immediateUpdates) {
     updates.speed_pendown = parseInt(card.querySelector(".speed-pendown").value);
     updates.speed_penup = parseInt(card.querySelector(".speed-penup").value);
     updates.acceleration = parseInt(card.querySelector(".accel").value);
+    updates.pen_pos_up = parseInt(card.querySelector(".pen-pos-up").value);
+    updates.pen_pos_down = parseInt(card.querySelector(".pen-pos-down").value);
+    updates.pen_rate_raise = parseInt(card.querySelector(".pen-rate-raise").value);
+    updates.pen_rate_lower = parseInt(card.querySelector(".pen-rate-lower").value);
     updates.pause_between_layers = card.querySelector(".pause-between-layers").checked;
     updates.pause_after_job = card.querySelector(".pause-after-job").checked;
     updates.delete_on_complete = card.querySelector(".delete-on-complete").checked;
-    updates.servo_rest_interval_minutes = parseInt(card.querySelector(".servo-rest-interval").value);
+    updates.servo_rest_lift_interval = parseInt(card.querySelector(".servo-rest-interval").value);
     updates.optimize_svg = card.querySelector(".optimize").checked;
     updates.optimize_svg_linemerge = card.querySelector(".optimize-linemerge").checked;
     updates.optimize_svg_linesimplify = card.querySelector(".optimize-linesimplify").checked;
@@ -2175,6 +2202,11 @@ const settingsDeleteOnComplete = $("settings-delete-on-complete");
 const settingsSpeedPendown = $("settings-speed-pendown");
 const settingsSpeedPenup = $("settings-speed-penup");
 const settingsAccel = $("settings-accel");
+const settingsServoRestLifts = $("settings-servo-rest-lifts");
+const settingsPenPosUp = $("settings-pen-pos-up");
+const settingsPenPosDown = $("settings-pen-pos-down");
+const settingsPenRateRaise = $("settings-pen-rate-raise");
+const settingsPenRateLower = $("settings-pen-rate-lower");
 const settingsOptimize = $("settings-optimize");
 const settingsOptimizeLinemerge = $("settings-optimize-linemerge");
 const settingsOptimizeLinesimplify = $("settings-optimize-linesimplify");
@@ -2243,6 +2275,11 @@ function applyAppSettings(data) {
     speed_pendown_default: data.speed_pendown_default ?? appSettings.speed_pendown_default,
     speed_penup_default: data.speed_penup_default ?? appSettings.speed_penup_default,
     acceleration_default: data.acceleration_default ?? appSettings.acceleration_default,
+    servo_rest_lift_interval_default: data.servo_rest_lift_interval_default ?? appSettings.servo_rest_lift_interval_default,
+    pen_pos_up_default: data.pen_pos_up_default ?? appSettings.pen_pos_up_default,
+    pen_pos_down_default: data.pen_pos_down_default ?? appSettings.pen_pos_down_default,
+    pen_rate_raise_default: data.pen_rate_raise_default ?? appSettings.pen_rate_raise_default,
+    pen_rate_lower_default: data.pen_rate_lower_default ?? appSettings.pen_rate_lower_default,
     optimize_svg_default: data.optimize_svg_default ?? appSettings.optimize_svg_default,
     optimize_svg_tolerance_default_mm: data.optimize_svg_tolerance_default_mm ?? appSettings.optimize_svg_tolerance_default_mm,
     optimize_svg_linemerge_default: data.optimize_svg_linemerge_default ?? appSettings.optimize_svg_linemerge_default,
@@ -2282,8 +2319,13 @@ async function openSettings() {
     settingsPauseAfterJob.checked = data.pause_after_job_default ?? true;
     settingsDeleteOnComplete.checked = data.delete_on_complete_default ?? false;
     settingsSpeedPendown.value = String(data.speed_pendown_default ?? 25);
-    settingsSpeedPenup.value = String(data.speed_penup_default ?? 75);
-    settingsAccel.value = String(data.acceleration_default ?? 75);
+    settingsSpeedPenup.value = String(data.speed_penup_default ?? 60);
+    settingsAccel.value = String(data.acceleration_default ?? 50);
+    settingsServoRestLifts.value = String(data.servo_rest_lift_interval_default ?? 1000);
+    settingsPenPosUp.value = String(data.pen_pos_up_default ?? 60);
+    settingsPenPosDown.value = String(data.pen_pos_down_default ?? 30);
+    settingsPenRateRaise.value = String(data.pen_rate_raise_default ?? 60);
+    settingsPenRateLower.value = String(data.pen_rate_lower_default ?? 40);
     settingsOptimize.checked = !!(data.optimize_svg_default ?? false);
     settingsOptimizeLinemerge.checked = data.optimize_svg_linemerge_default !== false;
     settingsOptimizeLinesimplify.checked = data.optimize_svg_linesimplify_default !== false;
@@ -2293,7 +2335,9 @@ async function openSettings() {
     settingsDisplayUnit.value = data.display_unit || effectiveDisplayUnit();
     if (settingsLanguage) settingsLanguage.value = I18N.getLanguage();
     applySettingsOptimizeEnabledStyle();
-    for (const sel of ["#settings-speed-pendown-slider", "#settings-speed-penup-slider", "#settings-accel-slider"]) {
+    for (const sel of ["#settings-speed-pendown-slider", "#settings-speed-penup-slider", "#settings-accel-slider",
+      "#settings-pen-pos-up-slider", "#settings-pen-pos-down-slider",
+      "#settings-pen-rate-raise-slider", "#settings-pen-rate-lower-slider"]) {
       const s = document.querySelector(sel);
       const n = document.querySelector(sel.replace("-slider", ""));
       if (s && n) { s.value = n.value; updateSliderProgress(s); }
@@ -2314,6 +2358,11 @@ async function saveSettings() {
       speed_pendown_default: parseInt(settingsSpeedPendown.value),
       speed_penup_default: parseInt(settingsSpeedPenup.value),
       acceleration_default: parseInt(settingsAccel.value),
+      servo_rest_lift_interval_default: parseInt(settingsServoRestLifts.value),
+      pen_pos_up_default: parseInt(settingsPenPosUp.value),
+      pen_pos_down_default: parseInt(settingsPenPosDown.value),
+      pen_rate_raise_default: parseInt(settingsPenRateRaise.value),
+      pen_rate_lower_default: parseInt(settingsPenRateLower.value),
       optimize_svg_default: settingsOptimize.checked,
       optimize_svg_tolerance_default_mm: isFinite(tol) && tol > 0 ? tol : 0.10,
       optimize_svg_linemerge_default: settingsOptimizeLinemerge.checked,
@@ -2339,7 +2388,8 @@ async function saveSettings() {
 }
 
 // Wire the settings-modal sliders (they're not inside a card, so createCardForJob doesn't touch them)
-for (const base of ["settings-speed-pendown", "settings-speed-penup", "settings-accel"]) {
+for (const base of ["settings-speed-pendown", "settings-speed-penup", "settings-accel",
+  "settings-pen-pos-up", "settings-pen-pos-down", "settings-pen-rate-raise", "settings-pen-rate-lower"]) {
   const number = $(base);
   const slider = $(base + "-slider");
   if (!number || !slider) continue;
@@ -2411,8 +2461,12 @@ settingsOptimize?.addEventListener("change", () => {
 function resetSettingsSpeed() {
   const pairs = [
     ["settings-speed-pendown", "settings-speed-pendown-slider", 25],
-    ["settings-speed-penup", "settings-speed-penup-slider", 75],
-    ["settings-accel", "settings-accel-slider", 75],
+    ["settings-speed-penup", "settings-speed-penup-slider", 60],
+    ["settings-accel", "settings-accel-slider", 50],
+    ["settings-pen-pos-up", "settings-pen-pos-up-slider", 60],
+    ["settings-pen-pos-down", "settings-pen-pos-down-slider", 30],
+    ["settings-pen-rate-raise", "settings-pen-rate-raise-slider", 60],
+    ["settings-pen-rate-lower", "settings-pen-rate-lower-slider", 40],
   ];
   for (const [numId, sliderId, val] of pairs) {
     const n = $(numId);
@@ -2420,6 +2474,7 @@ function resetSettingsSpeed() {
     if (n) n.value = val;
     if (s) { s.value = val; updateSliderProgress(s); }
   }
+  settingsServoRestLifts.value = "1000";
 }
 
 // ───── Shutdown modal ────────────────────────────────────────────────────

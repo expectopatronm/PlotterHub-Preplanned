@@ -205,7 +205,7 @@ class JobCreate(_OptimizeCreateFields):
     pause_between_layers: bool = True
     pause_after_job: bool = True
     delete_on_complete: bool = False
-    servo_rest_interval_minutes: Literal[0, 15, 30, 45] = 15
+    servo_rest_lift_interval: Literal[0, 500, 1000, 2000] = 1000
     paper_width_mm: float
     paper_height_mm: float
     margin_top_mm: float = 0.0
@@ -218,8 +218,12 @@ class JobCreate(_OptimizeCreateFields):
     transform_offset_x_mm: float = 0.0
     transform_offset_y_mm: float = 0.0
     speed_pendown: int = 25
-    speed_penup: int = 75
-    acceleration: int = 75
+    speed_penup: int = 60
+    acceleration: int = 50
+    pen_pos_up: int = 60
+    pen_pos_down: int = 30
+    pen_rate_raise: int = 60
+    pen_rate_lower: int = 40
 
 
 class MoveRequest(BaseModel):
@@ -234,6 +238,11 @@ class SettingsUpdate(BaseModel):
     speed_pendown_default: int | None = Field(None, ge=1, le=110)
     speed_penup_default: int | None = Field(None, ge=1, le=110)
     acceleration_default: int | None = Field(None, ge=1, le=100)
+    servo_rest_lift_interval_default: Literal[0, 500, 1000, 2000] | None = None
+    pen_pos_up_default: int | None = Field(None, ge=40, le=90)
+    pen_pos_down_default: int | None = Field(None, ge=10, le=60)
+    pen_rate_raise_default: int | None = Field(None, ge=20, le=80)
+    pen_rate_lower_default: int | None = Field(None, ge=20, le=80)
     optimize_svg_default: bool | None = None
     optimize_svg_tolerance_default_mm: float | None = Field(None, ge=0.01, le=10.0)
     optimize_svg_linemerge_default: bool | None = None
@@ -259,6 +268,10 @@ _CLAMP_RANGES: dict[str, tuple[float, float]] = {
     "speed_pendown": (1, 110),
     "speed_penup": (1, 110),
     "acceleration": (1, 100),
+    "pen_pos_up": (40, 90),
+    "pen_pos_down": (10, 60),
+    "pen_rate_raise": (20, 80),
+    "pen_rate_lower": (20, 80),
     "transform_scale": (0.01, 5.0),
     "transform_rotation_deg": (0.0, 360.0),
     "optimize_svg_tolerance_mm": (0.01, 10.0),
@@ -291,6 +304,15 @@ def _clamp_job_fields(d: dict,
                                              min(paper_height_mm, v))
 
 
+def _validate_pen_positions(values: dict, fallback: dict | None = None) -> None:
+    """Reject a servo range that cannot provide distinct up/down positions."""
+    fallback = fallback or {}
+    up = values.get("pen_pos_up", fallback.get("pen_pos_up", 60))
+    down = values.get("pen_pos_down", fallback.get("pen_pos_down", 30))
+    if up - down < 10:
+        raise _coded(400, "pen_positions_too_close")
+
+
 class JobUpdate(_OptimizeOptionalFields):
     layer_selections: list[dict] | None = None
     name: str | None = None
@@ -299,7 +321,7 @@ class JobUpdate(_OptimizeOptionalFields):
     pause_between_layers: bool | None = None
     pause_after_job: bool | None = None
     delete_on_complete: bool | None = None
-    servo_rest_interval_minutes: Literal[0, 15, 30, 45] | None = None
+    servo_rest_lift_interval: Literal[0, 500, 1000, 2000] | None = None
     paper_width_mm: float | None = None
     paper_height_mm: float | None = None
     margin_top_mm: float | None = None
@@ -314,6 +336,10 @@ class JobUpdate(_OptimizeOptionalFields):
     speed_pendown: int | None = None
     speed_penup: int | None = None
     acceleration: int | None = None
+    pen_pos_up: int | None = None
+    pen_pos_down: int | None = None
+    pen_rate_raise: int | None = None
+    pen_rate_lower: int | None = None
 
 
 @app.post("/jobs")
@@ -333,6 +359,7 @@ def create_job(req: JobCreate):
         raise _coded(400, "plob_model_mismatch")
     _clamp_job_fields(payload, payload.get("paper_width_mm"),
                       payload.get("paper_height_mm"))
+    _validate_pen_positions(payload)
     job = state.add_job(payload)
     optimize_queue.enqueue_for_job(job)
     plan_queue.enqueue(job)
@@ -364,11 +391,16 @@ def update_job(job_id: str, req: JobUpdate):
         # Resume starts a fresh AxiDraw `res_plot` run, so motion parameters may
         # safely change at this boundary. Keep geometry and queue semantics
         # frozen, and update the active stage snapshot used by _run_stage.
-        motion_keys = {"speed_pendown", "speed_penup", "acceleration"}
+        motion_keys = {
+            "speed_pendown", "speed_penup", "acceleration",
+            "servo_rest_lift_interval", "pen_pos_up", "pen_pos_down",
+            "pen_rate_raise", "pen_rate_lower",
+        }
         motion = {key: value for key, value in updates.items() if key in motion_keys}
         if not motion:
             raise _coded(409, "cannot_edit_active")
         _clamp_job_fields(motion)
+        _validate_pen_positions(motion, j)
         stages = [dict(stage) for stage in j.get("stages", [])]
         index = int(j.get("current_stage_index", 0))
         if index >= len(stages) or not j.get("resume_path"):
@@ -395,6 +427,7 @@ def update_job(job_id: str, req: JobUpdate):
     paper_w = updates.get("paper_width_mm", j.get("paper_width_mm"))
     paper_h = updates.get("paper_height_mm", j.get("paper_height_mm"))
     _clamp_job_fields(updates, paper_w, paper_h)
+    _validate_pen_positions(updates, j)
     # Re-queue on edit so user can re-plot a finished/cancelled job without extra steps
     if j["status"] != "queued":
         updates["status"] = "queued"
@@ -407,6 +440,7 @@ def update_job(job_id: str, req: JobUpdate):
         "distance_total_m": None,
         "pen_lifts": None,
         "plan_status": None,
+        "servo_lifts_since_rest": 0,
     })
     state.update_job(job_id, **updates)
     fresh = state.get_job(job_id)
@@ -504,10 +538,14 @@ class ApiJobMetadata(_OptimizeOptionalFields):
     pause_between_layers: bool | None = None
     pause_after_job: bool | None = None
     delete_on_complete: bool | None = None
-    servo_rest_interval_minutes: Literal[0, 15, 30, 45] | None = None
+    servo_rest_lift_interval: Literal[0, 500, 1000, 2000] | None = None
     speed_pendown: int | None = None
     speed_penup: int | None = None
     acceleration: int | None = None
+    pen_pos_up: int | None = None
+    pen_pos_down: int | None = None
+    pen_rate_raise: int | None = None
+    pen_rate_lower: int | None = None
     # Request-only directive: when true AND the queue is empty at the moment of
     # the POST, kick off the worker so this job plots immediately. Not stored
     # on the job record.
@@ -626,7 +664,8 @@ async def api_create_job(file: UploadFile = File(...),
         "pause_between_layers": pick(meta.pause_between_layers, config.PAUSE_BETWEEN_LAYERS_DEFAULT),
         "pause_after_job": pick(meta.pause_after_job, config.PAUSE_AFTER_JOB_DEFAULT),
         "delete_on_complete": pick(meta.delete_on_complete, config.DELETE_ON_COMPLETE_DEFAULT),
-        "servo_rest_interval_minutes": pick(meta.servo_rest_interval_minutes, 15),
+        "servo_rest_lift_interval": pick(meta.servo_rest_lift_interval, config.SERVO_REST_LIFT_INTERVAL_DEFAULT),
+        "servo_lifts_since_rest": 0,
         "paper_width_mm": paper_width_mm,
         "paper_height_mm": paper_height_mm,
         "margin_top_mm": 0.0,
@@ -641,6 +680,10 @@ async def api_create_job(file: UploadFile = File(...),
         "speed_pendown": pick(meta.speed_pendown, config.SPEED_PENDOWN_DEFAULT),
         "speed_penup": pick(meta.speed_penup, config.SPEED_PENUP_DEFAULT),
         "acceleration": pick(meta.acceleration, config.ACCELERATION_DEFAULT),
+        "pen_pos_up": pick(meta.pen_pos_up, config.PEN_POS_UP_DEFAULT),
+        "pen_pos_down": pick(meta.pen_pos_down, config.PEN_POS_DOWN_DEFAULT),
+        "pen_rate_raise": pick(meta.pen_rate_raise, config.PEN_RATE_RAISE_DEFAULT),
+        "pen_rate_lower": pick(meta.pen_rate_lower, config.PEN_RATE_LOWER_DEFAULT),
         "optimize_svg": pick(meta.optimize_svg, config.OPTIMIZE_SVG_DEFAULT),
         "optimize_svg_tolerance_mm": pick(meta.optimize_svg_tolerance_mm, config.OPTIMIZE_SVG_TOLERANCE_DEFAULT_MM),
         "optimize_svg_linemerge": pick(meta.optimize_svg_linemerge, config.OPTIMIZE_SVG_LINEMERGE_DEFAULT),
@@ -659,6 +702,7 @@ async def api_create_job(file: UploadFile = File(...),
         path.unlink(missing_ok=True)
         raise HTTPException(400, "Plob was planned for a different plotter model")
     _clamp_job_fields(job_payload, paper_width_mm, paper_height_mm)
+    _validate_pen_positions(job_payload)
     # auto_plot: only kick the worker if no other job is in a runnable or
     # in-progress state (queued / paused / plotting / planning / optimizing /
     # homing / awaiting_pen_change). Terminal-state leftovers (completed /
@@ -826,7 +870,8 @@ def requeue_job(job_id: str):
                      estimated_total_seconds=None,
                      distance_pendown_m=None,
                      distance_total_m=None,
-                     pen_lifts=None)
+                     pen_lifts=None,
+                     servo_lifts_since_rest=0)
     fresh = state.get_job(job_id)
     optimize_queue.enqueue_for_job(fresh)
     plan_queue.enqueue(fresh)
@@ -950,6 +995,11 @@ def patch_settings(req: SettingsUpdate):
     updates = {k: v for k, v in req.model_dump().items() if v is not None}
     if not updates:
         raise _coded(400, "no_settings")
+    current = config.snapshot()
+    _validate_pen_positions({
+        "pen_pos_up": updates.get("pen_pos_up_default", current["pen_pos_up_default"]),
+        "pen_pos_down": updates.get("pen_pos_down_default", current["pen_pos_down_default"]),
+    })
     config.update(**updates)
     return config.snapshot()
 
