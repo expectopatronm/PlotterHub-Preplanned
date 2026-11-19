@@ -322,6 +322,12 @@ def _run_stage(current_svg: Path, mode: str, job: dict,
             rest_minutes = int(job.get("servo_rest_interval_minutes", 15))
             if rest_minutes > 0:
                 ad._auto_rest_deadline = time.monotonic() + rest_minutes * 60
+                state.update_job(job["job_id"],
+                                 servo_rest_due_at=time.time() + rest_minutes * 60,
+                                 servo_rest_until=None, pause_reason=None)
+            else:
+                state.update_job(job["job_id"], servo_rest_due_at=None,
+                                 servo_rest_until=None, pause_reason=None)
         _current_ad = ad
         _start_position_poll()
         output_svg = ad.plot_run(output=True)
@@ -488,7 +494,8 @@ def resume_active() -> None:
             raise RuntimeError("No resume data")
         _stop_button_poll()
         state.update_job(job["job_id"], status="plotting", plotting_started_at=time.time(),
-                         resume_position_y_mm=None)
+                         resume_position_y_mm=None, servo_rest_until=None,
+                         pause_reason=None)
         return
 
     # Post-restart scenario: no worker thread exists. Start the queue loop —
@@ -968,7 +975,9 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
         except IndexError:
             log.warning("plotink IndexError; treating as plotter-not-ready")
             state.update_job(job_id, status="failed",
-                             error="Plotter not ready. Wait a moment after power-on and try again.")
+                             error="Plotter not ready. Wait a moment after power-on and try again.",
+                             servo_rest_due_at=None, servo_rest_until=None,
+                             pause_reason=None)
             return
 
         if stopped in _PAUSED_CODES:
@@ -977,24 +986,32 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
             if _cancel_flag.is_set():
                 _auto_rest_requested.clear()
                 _cancel_flag.clear()
-                state.update_job(job_id, status="homing", resume_path=str(resume_path))
+                state.update_job(job_id, status="homing", resume_path=str(resume_path),
+                                 servo_rest_due_at=None, servo_rest_until=None,
+                                 pause_reason=None)
                 try:
                     _run_stage(resume_path, "res_home", job, stage)
                 except Exception:
                     log.exception("res_home failed")
-                state.update_job(job_id, status="cancelled", resume_path=None)
+                state.update_job(job_id, status="cancelled", resume_path=None,
+                                 servo_rest_due_at=None, servo_rest_until=None,
+                                 pause_reason=None)
                 return
             automatic_rest = _auto_rest_requested.is_set()
             _auto_rest_requested.clear()
             last_position = state.snapshot().get("last_pen_position") or {}
             resume_y = last_position.get("paper_y_mm")
-            state.update_job(job_id, status="paused", resume_path=str(resume_path),
-                             resume_position_y_mm=resume_y)
             rest_until = None
+            rest_until_epoch = None
             if automatic_rest:
                 rest_until = time.monotonic() + _AUTO_REST_DURATION_S
+                rest_until_epoch = time.time() + _AUTO_REST_DURATION_S
                 log.info("automatic servo rest for %ss", _AUTO_REST_DURATION_S)
-            else:
+            state.update_job(job_id, status="paused", resume_path=str(resume_path),
+                             resume_position_y_mm=resume_y, servo_rest_due_at=None,
+                             servo_rest_until=rest_until_epoch,
+                             pause_reason="servo_rest" if automatic_rest else "manual")
+            if not automatic_rest:
                 _start_button_poll(job_id)
             # Wait for either resume or cancel via /resume or /cancel
             # We poll the status: when it flips to plotting, continue the loop.
@@ -1006,7 +1023,8 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                 st = current["status"]
                 if (st == "paused" and rest_until is not None
                         and time.monotonic() >= rest_until):
-                    state.update_job(job_id, status="plotting")
+                    state.update_job(job_id, status="plotting", servo_rest_until=None,
+                                     pause_reason=None)
                     continue
                 if st == "plotting":
                     _stop_button_poll()
@@ -1021,20 +1039,26 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
                         _run_stage(Path(current["resume_path"]), "res_home", job, stage)
                     except Exception:
                         log.exception("res_home failed")
-                    state.update_job(job_id, status="cancelled", resume_path=None)
+                    state.update_job(job_id, status="cancelled", resume_path=None,
+                                     servo_rest_due_at=None, servo_rest_until=None,
+                                     pause_reason=None)
                     return
                 time.sleep(0.1)
             continue
 
         if stopped != STOPPED_COMPLETED:
-            state.update_job(job_id, status="failed", error=_format_stopped(stopped))
+            state.update_job(job_id, status="failed", error=_format_stopped(stopped),
+                             servo_rest_due_at=None, servo_rest_until=None,
+                             pause_reason=None)
             return
 
         # Stage complete
         new_stages = [dict(s) for s in state.get_job(job_id)["stages"]]
         new_stages[i] = dict(new_stages[i], status="done")
         next_i = i + 1
-        state.update_job(job_id, stages=new_stages, current_stage_index=next_i, resume_path=None)
+        state.update_job(job_id, stages=new_stages, current_stage_index=next_i,
+                         resume_path=None, servo_rest_due_at=None,
+                         servo_rest_until=None, pause_reason=None)
 
         if next_i < len(new_stages):
             if job.get("pause_between_layers", True) and len(new_stages) > 1:
@@ -1068,7 +1092,9 @@ def _run_staged_loop(job_id: str, svg_path: Path, first_mode: str) -> None:
             mode = "plot"
             continue
         # No more stages
-        state.update_job(job_id, status="completed", resume_path=None)
+        state.update_job(job_id, status="completed", resume_path=None,
+                         servo_rest_due_at=None, servo_rest_until=None,
+                         pause_reason=None)
         if job.get("delete_on_complete", False):
             from .main import delete_svg_files
             svg_id = job.get("svg_id")

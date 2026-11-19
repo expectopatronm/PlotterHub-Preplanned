@@ -352,8 +352,17 @@
       </div>
       <section class="featured-panel" aria-label="Selected plot preview">
         <header class="featured-heading"><h2>Plotter online</h2><span>Surface &nbsp; <b id="surface-name">—</b></span></header>
-        <div id="featured-preview" class="featured-preview">
-          <img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing" />
+        <div class="featured-body">
+          <aside id="servo-rest-status" class="servo-rest-status" hidden>
+            <svg class="rest-clock-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path d="M24 13v12l8 5"/><path d="M16 3h16"/></svg>
+            <svg class="rest-cooling-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 4v40M7 14l34 20M41 14 7 34"/><path d="m24 4-5 5m5-5 5 5m-5 35-5-5m5 5 5-5M7 14l7 1m-7-1 2-7m32 27-7-1m7 1-2 7m2-27-7 1m7-1-2-7M7 34l7-1m-7 1 2 7"/></svg>
+            <span id="servo-rest-label">Next rest</span>
+            <strong id="servo-rest-countdown">15:00</strong>
+            <small id="servo-rest-note">Automatic cooling break</small>
+          </aside>
+          <div id="featured-preview" class="featured-preview">
+            <img class="idle-art" src="/static/assets/rosette.jpg" alt="Looping line drawing" />
+          </div>
         </div>
       </section>
 

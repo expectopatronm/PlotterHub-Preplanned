@@ -20,6 +20,10 @@ const queueProgress = $("queue-progress");
 const queueCount = $("queue-count");
 const featuredPreview = $("featured-preview");
 const featuredPanel = featuredPreview.closest(".featured-panel");
+const servoRestStatus = $("servo-rest-status");
+const servoRestLabel = $("servo-rest-label");
+const servoRestCountdown = $("servo-rest-countdown");
+const servoRestNote = $("servo-rest-note");
 const activeSummaryStatus = $("active-summary-status");
 const activeSummaryTitle = $("active-summary-title");
 const activeSummaryFile = $("active-summary-file");
@@ -565,6 +569,49 @@ featuredPanel.addEventListener("keydown", (event) => {
   event.preventDefault();
   openFeaturedJob();
 });
+
+function formatRestCountdown(seconds) {
+  const safe = Math.max(0, Math.ceil(seconds));
+  return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
+}
+
+function renderServoRestStatus() {
+  const active = serverState.active_id
+    ? serverState.queue.find((job) => job.job_id === serverState.active_id)
+    : null;
+  const now = Date.now() / 1000;
+  let label = "";
+  let note = "";
+  let seconds = null;
+  let mode = "";
+
+  if (active?.status === "plotting" && active.servo_rest_due_at) {
+    seconds = active.servo_rest_due_at - now;
+    if (seconds > 0) {
+      label = "Next rest";
+      note = "Automatic cooling break";
+    } else {
+      label = "Rest pending";
+      note = "Waiting for pen lift";
+      mode = "pending";
+    }
+  } else if (active?.status === "paused" && active.pause_reason === "servo_rest" && active.servo_rest_until) {
+    seconds = active.servo_rest_until - now;
+    label = "Cooling";
+    note = "Auto resume enabled";
+    mode = "cooling";
+  }
+
+  servoRestStatus.hidden = seconds == null;
+  if (seconds == null) return;
+  servoRestStatus.className = `servo-rest-status ${mode}`.trim();
+  servoRestLabel.textContent = label;
+  servoRestCountdown.textContent = formatRestCountdown(seconds);
+  servoRestNote.textContent = note;
+  servoRestStatus.setAttribute("aria-label", `${label}: ${servoRestCountdown.textContent}. ${note}`);
+}
+
+setInterval(renderServoRestStatus, 1000);
 
 function setPreviewPan(preview, x = 0, y = 0) {
   preview.dataset.panX = String(x);
@@ -1811,6 +1858,7 @@ function applyTopControls() {
     queueProgress.hidden = true;
     stopSharedElapsed();
   }
+  renderServoRestStatus();
 }
 
 // ───── Elapsed / progress timer ──────────────────────────────────────────

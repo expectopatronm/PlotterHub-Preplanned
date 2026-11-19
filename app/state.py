@@ -275,6 +275,9 @@ def _make_record(data: dict) -> dict:
         "distance_total_m": None,
         "pen_lifts": None,
         "resume_path": None,
+        "servo_rest_due_at": None,
+        "servo_rest_until": None,
+        "pause_reason": None,
         "error": None,
         **data,
     }
