@@ -84,6 +84,8 @@ restart point immediately; the normal **Resume** button on either the job view
 or the Control Desk then continues from that point. If the line is not moved,
 Resume uses the plotter's ordinary saved checkpoint. **Cancel** is unaffected.
 
+[![Paused preplanned rosette with a draggable Restart here line across the preview](docs/images/restart-position.png)](docs/images/restart-position.png)
+
 The restart line is intentionally limited to preplanned files whose paths are
 ordered from top to bottom. Plotter Hub validates that ordering before changing
 the resume data, so an arbitrary SVG cannot accidentally be resumed from an
