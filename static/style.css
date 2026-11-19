@@ -791,7 +791,7 @@ button:disabled { opacity: .45; cursor: default; }
 .featured-heading b { font-weight: 500; text-transform: none; }
 .featured-body { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; }
 .servo-rest-status { flex: none; display: grid; grid-template-columns: auto max-content max-content; grid-template-rows: auto auto; align-items: center; column-gap: .75vw; min-width: 0; padding: .1vw 1.35vw; border-inline: 2px solid currentColor; color: var(--cream); }
-.servo-rest-status svg { grid-area: 1/1/3/2; width: clamp(30px,2.6vw,48px); height: auto; }
+.servo-rest-status svg { grid-area: 1/1/3/2; width: clamp(54px,4vw,76px); height: auto; }
 .servo-rest-status .rest-cooling-icon { display: none; }
 .servo-rest-status > span { grid-area: 1/2; align-self: end; font: 400 clamp(14px,1.05vw,20px)/1 var(--display); letter-spacing: .025em; text-transform: uppercase; }
 .servo-rest-status > strong { grid-area: 1/3/3/4; color: var(--cream); font: 400 clamp(24px,2vw,38px)/1 DeskMono,monospace; letter-spacing: .02em; }
